@@ -3314,162 +3314,6 @@
     document.getElementById('btn-play-track').onclick = () => {
       initAudio();
       if (!playlist.length) return;
-      if (musicAudio.paused) { musicAudio.play().catch(() => {}); document.getElementById('btn-play-track').textContent = '⏸'; }
-      else { musicAudio.pause(); document.getElementById('btn-play-track').textContent = '▶'; }
-    };
-    document.getElementById('btn-prev-track').onclick = () => playTrack(trackIdx - 1);
-    document.getElementById('btn-next-track').onclick = () => playTrack(trackIdx + 1);
-    document.getElementById('vol-music').oninput = (e) => { musicAudio.volume = parseFloat(e.target.value); };
-    document.getElementById('vol-amb').oninput = (e) => {
-      initAudio();
-      if (ambGain) ambGain.gain.value = parseFloat(e.target.value) * 0.25;
-    };
-    musicAudio.addEventListener('ended', () => playTrack(trackIdx + 1));
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // =========================================================================
-    // MAIN ANIMATION LOOP
-    // =========================================================================
-    let lastTs = performance.now();
-    let uiAcc = 0, vrDrawAcc = 0;
-
-    loadWorld(0); // Start on Realistic Tropical Ocean Beach!
-
-    function updateChunks() {
-      const rz = playerRig.position.z;
-      for (let i = 0; i < chunks.length; i++) {
-        const ch = chunks[i];
-        // If chunk slipped behind camera + buffer, leapfrog it ahead seamlessly
-        if (ch.position.z > rz + CHUNK_LEN * 1.15) {
-          ch.position.z -= CHUNK_COUNT * CHUNK_LEN;
-        }
-      }
-    }
-
-    renderer.setAnimationLoop((ts) => {
-      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
-      lastTs = ts;
-      const tSec = ts * 0.001;
-
-      computeTerrainTargets();
-
-      if (state.demoMode) {
-        state.actualSpeedKmh = lerp(state.actualSpeedKmh, state.targetSpeedKmh, dt * 1.5);
-        state.actualInclinePct = lerp(state.actualInclinePct, state.targetInclinePct, dt * 1.2);
-      }
-
-      const speedMps = state.actualSpeedKmh / 3.6;
-      if (speedMps > 0.01) {
-        state.distMeters += speedMps * dt;
-        state.distanceKm = state.distMeters * 0.001;
-        state.elapsedSec += dt;
-        state.calories += speedMps * dt * 0.072;
-      }
-
-      // Move runner smoothly along -Z and follow terrain height & lateral trail curve
-      const newZ = -state.distMeters;
-      const newX = trailOffsetX(state.worldIdx, newZ);
-      const targetY = worldElevation(state.worldIdx, newZ);
-      state.currentElev = lerp(state.currentElev, targetY, clamp(dt * 8, 0, 1));
-      playerRig.position.set(newX, state.currentElev, newZ);
-
-      // Anchor infinite sky dome + moving shadow frustum directly around runner
-      skyGroup.position.set(newX, 0, newZ);
-      sunLight.position.set(newX + sunOffset.x, state.currentElev + sunOffset.y, newZ + sunOffset.z);
-      sunLight.target.position.set(newX, state.currentElev, newZ - 14);
-      sunLight.target.updateMatrixWorld();
-
-      // Gentle desktop camera look sway when moving (strictly disabled in XR!)
-      if (!renderer.xr.isPresenting) {
-        const bob = speedMps > 0.2 ? Math.sin(tSec * (5.2 + speedMps * 0.8)) * 0.045 : 0;
-        camera.position.set(0, 1.62 + bob, 0);
-        camera.rotation.set(-0.04, Math.sin(tSec * 0.14) * 0.025, 0);
-      } else {
-        updateXRRaycasting();
-      }
-
-      updateChunks();
-      for (let i = 0; i < dynamicUpdates.length; i++) dynamicUpdates[i](dt, tSec);
-      maybeSendThrottledCommand(ts);
-
-      // Update 2D DOM HUD at ~10Hz
-      uiAcc += dt;
-      if (uiAcc >= 0.1) {
-        uiAcc = 0;
-        document.getElementById('hud-level').textContent = state.level;
-        document.getElementById('hud-slope').textContent = `${state.terrainSlopePct >= 0 ? '+' : ''}${state.terrainSlopePct.toFixed(1)}`;
-        document.getElementById('hud-target').textContent = state.targetSpeedKmh.toFixed(1);
-        document.getElementById('hud-actual').textContent = state.actualSpeedKmh.toFixed(1);
-        document.getElementById('hud-incline').textContent = state.actualInclinePct.toFixed(1);
-        document.getElementById('hud-dist').textContent = state.distanceKm.toFixed(2);
-        document.getElementById('hud-time').textContent = fmtTime(state.elapsedSec);
-        document.getElementById('btn-play-track').onclick = () => {
-      initAudio();
-      if (!playlist.length) return;
-      if (musicAudio.paused) { musicAudio.play().catch(() => {}); document.getElementById('btn-play-track').textContent = '⏸'; }
-      else { musicAudio.pause(); document.getElementById('btn-play-track').textContent = '▶'; }
-    };
-    document.getElementById('btn-prev-track').onclick = () => playTrack(trackIdx - 1);
-    document.getElementById('btn-next-track').onclick = () => playTrack(trackIdx + 1);
-    document.getElementById('vol-music').oninput = (e) => { musicAudio.volume = parseFloat(e.target.value); };
-    document.getElementById('vol-amb').oninput = (e) => {
-      initAudio();
-      if (ambGain) ambGain.gain.value = parseFloat(e.target.value) * 0.25;
-    };
-    musicAudio.addEventListener('ended', () => playTrack(trackIdx + 1));
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // =========================================================================
-    // MAIN ANIMATION LOOP
-    // =========================================================================
-    let lastTs = performance.now();
-    let uiAcc = 0, vrDrawAcc = 0;
-
-    loadWorld(0);
-
-    function updateChunks() {
-      const rz = playerRig.position.z;
-      for (let i = 0; i < chunks.length; i++) {
-        const ch = chunks[i];
-        if (ch.position.z > rz + CHUNK_LEN * 1.15) {
-          ch.position.z -= CHUNK_COUNT * CHUNK_LEN;
-        }
-      }
-    }
-
-    renderer.setAnimationLoop((ts) => {
-      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
-      lastTs = ts;
-      const tSec = ts * 0.001;
-
-      computeTerrainTargets();
-
-      if (state.demoMode) {
-        state.actualSpeedKmh = lerp(state.actualSpeedKmh, state.targetSpeedKmh, dt * 1.5);
-        state.actualInclinePct = lerp(state.actualInclinePct, state.targetInclinePct, dt * 1.2);
-      }
-
-      const speedMps = state.actualSpeedKmh / 3.6;
-      if (speedMps > 0.01) {
-        state.distMeters += speedMps * dt;
-        state.distanceKm = state.distMeters * 0.001;
-        state.elapsedSec += dt;
-        state.calories += speedMps * dt * 0.072;
-      }
-
-  document.getElementById('btn-play-track').onclick = () => {
-      initAudio();
-      if (!playlist.length) return;
       if (musicAudio.paused) {
         musicAudio.play().catch(() => {});
         document.getElementById('btn-play-track').textContent = '⏸';
@@ -3530,3 +3374,50 @@
         state.elapsedSec += dt;
         state.calories += speedMps * dt * 0.072;
       }
+
+      const newZ = -state.distMeters;
+      const newX = trailOffsetX(state.worldIdx, newZ);
+      const targetY = worldElevation(state.worldIdx, newZ);
+      state.currentElev = lerp(state.currentElev, targetY, clamp(dt * 8, 0, 1));
+      playerRig.position.set(newX, state.currentElev, newZ);
+
+      skyGroup.position.set(newX, 0, newZ);
+      sunLight.position.set(newX + sunOffset.x, state.currentElev + sunOffset.y, newZ + sunOffset.z);
+      sunLight.target.position.set(newX, state.currentElev, newZ - 14);
+      sunLight.target.updateMatrixWorld();
+
+      if (!renderer.xr.isPresenting) {
+        const bob = speedMps > 0.2 ? Math.sin(tSec * (5.2 + speedMps * 0.8)) * 0.045 : 0;
+        camera.position.set(0, 1.62 + bob, 0);
+        camera.rotation.set(-0.04, Math.sin(tSec * 0.14) * 0.025, 0);
+      } else {
+        updateXRRaycasting();
+      }
+
+      updateChunks();
+      for (let i = 0; i < dynamicUpdates.length; i++) dynamicUpdates[i](dt, tSec);
+      maybeSendThrottledCommand(ts);
+
+      uiAcc += dt;
+      if (uiAcc >= 0.1) {
+        uiAcc = 0;
+        document.getElementById('hud-level').textContent = state.level;
+        document.getElementById('hud-slope').textContent = `${state.terrainSlopePct >= 0 ? '+' : ''}${state.terrainSlopePct.toFixed(1)}`;
+        document.getElementById('hud-target').textContent = state.targetSpeedKmh.toFixed(1);
+        document.getElementById('hud-actual').textContent = state.actualSpeedKmh.toFixed(1);
+        document.getElementById('hud-incline').textContent = state.actualInclinePct.toFixed(1);
+        document.getElementById('hud-dist').textContent = state.distanceKm.toFixed(2);
+        document.getElementById('hud-time').textContent = fmtTime(state.elapsedSec);
+      }
+
+      vrDrawAcc += dt;
+      if (renderer.xr.isPresenting && vrDrawAcc >= 0.25) {
+        vrDrawAcc = 0;
+        drawVRConsole();
+      }
+
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
