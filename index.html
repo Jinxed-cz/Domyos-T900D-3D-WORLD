@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>StrideVR — Meta Quest 3 Treadmill Worlds</title>
-  <meta name="description" content="WebXR Three.js VR running app for Meta Quest 3 with Decathlon Domyos T900D Web Bluetooth support, 10 switchable 3D worlds, procedural spatial audio, and curved VR console." />
+  <title>StrideVR — Meta Quest 3 Treadmill Worlds + Phone Bridge</title>
+  <meta name="description" content="WebXR Three.js VR running app for Meta Quest 3 with Decathlon Domyos T900D Web Bluetooth, PeerJS Wireless Mobile Bluetooth Bridge, 10 switchable 3D worlds, procedural spatial audio, and curved VR console." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PeerJS 1.5.4 via unpkg for Phone <-> Meta Quest 3 WebRTC Data Channel -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Three.js 0.160.0 Import Map via unpkg (fixes bare 'three' imports inside addons like RoomEnvironment.js) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
   <style>
     :root {
-      --bg-panel: rgba(11, 15, 22, 0.88);
-      --bg-surface: rgba(20, 27, 38, 0.9);
-      --bg-elevated: rgba(30, 40, 56, 0.95);
-      --border: rgba(148, 163, 184, 0.22);
-      --border-strong: rgba(148, 163, 184, 0.38);
+      --bg-panel: rgba(11, 15, 22, 0.90);
+      --bg-surface: rgba(20, 27, 38, 0.92);
+      --bg-elevated: rgba(30, 40, 56, 0.96);
+      --border: rgba(148, 163, 184, 0.24);
+      --border-strong: rgba(148, 163, 184, 0.42);
       --text: #f1f5f9;
       --text-muted: #94a3b8;
       --accent: #0ea5e9;
@@ -22,6 +36,8 @@
       --danger: #dc2626;
       --danger-hover: #ef4444;
       --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.18);
+      --warn: #f59e0b;
       --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
       --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -61,24 +77,26 @@
     }
     body.passthrough-sim #passthrough-backdrop { display: block; }
 
+    /* Top Bar */
     #top-bar {
       position: fixed;
-      top: 14px;
-      left: 16px;
-      right: 16px;
+      top: 12px;
+      left: 14px;
+      right: 14px;
       z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       pointer-events: none;
+      flex-wrap: wrap;
     }
 
     .brand-bar {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 9px 16px;
+      gap: 12px;
+      padding: 8px 14px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -96,10 +114,17 @@
     }
 
     .sep { width: 1px; height: 18px; background: var(--border); }
-    .world-readout { font-size: 13px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+    .world-readout { font-size: 12.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
     .world-readout strong { color: var(--text); font-weight: 600; }
 
-    .top-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; flex-wrap: nowrap; }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
 
     .btn {
       appearance: none;
@@ -107,24 +132,26 @@
       background: var(--bg-panel);
       color: var(--text);
       font-family: var(--font-body);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 8px 13px;
+      padding: 8px 11px;
       border-radius: 8px;
       cursor: pointer;
       white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
     }
     .btn:hover { background: var(--bg-elevated); border-color: var(--border-strong); }
     .btn:active { transform: translateY(1px); }
     .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #06131f; }
-    .btn.primary:hover { filter: brightness(1.1); }
+    .btn.primary:hover { filter: brightness(1.08); }
     .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #7dd3fc; }
-    .btn.connected { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.65); color: #6ee7b7; }
+    .btn.connected { background: var(--ok-soft); border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
+    .btn.bridge-host { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+    .btn.bridge-host.connected { border-color: rgba(16, 185, 129, 0.75); color: #6ee7b7; }
     .btn.danger {
       background: var(--danger);
       border-color: #ef4444;
@@ -132,20 +159,21 @@
       font-family: var(--font-display);
       font-size: 15px;
       letter-spacing: 0.04em;
-      padding: 8px 16px;
+      padding: 7px 14px;
     }
     .btn.danger:hover { background: var(--danger-hover); }
 
+    /* Live Metrics Strip */
     #metrics-strip {
       position: fixed;
-      top: 14px;
+      top: 62px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 19;
       display: flex;
       align-items: center;
       gap: 18px;
-      padding: 7px 20px;
+      padding: 6px 18px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -155,16 +183,16 @@
     .metric-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 600;
       color: #fff;
-      letter-spacing: -0.02em;
     }
     .metric-unit { font-size: 11px; color: var(--text-muted); font-weight: 500; }
 
+    /* Emergency Banner */
     #estop-banner {
       position: fixed;
-      top: 72px;
+      top: 108px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 30;
@@ -172,7 +200,7 @@
       align-items: center;
       gap: 14px;
       padding: 10px 18px;
-      background: rgba(127, 29, 29, 0.94);
+      background: rgba(127, 29, 29, 0.95);
       border: 1px solid #f87171;
       border-radius: 10px;
       color: #fee2e2;
@@ -181,9 +209,158 @@
     }
     #estop-banner.visible { display: flex; }
 
+    /* Modals for Phone Bridge Host & VR Headset Link Receiver */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 7, 12, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal-card {
+      width: min(500px, 100%);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0d131d;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      margin: 0;
+      color: #fff;
+    }
+    .modal-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .room-code-box {
+      background: #060a10;
+      border: 1px solid rgba(14, 165, 233, 0.5);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .room-code-label {
+      font-size: 12px;
+      color: #7dd3fc;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .room-code-digits {
+      font-family: var(--font-mono);
+      font-size: 56px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: #ffffff;
+      line-height: 1.05;
+      padding-left: 0.18em;
+    }
+    .room-code-meta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .bridge-telemetry-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .bt-cell {
+      background: rgba(20, 27, 38, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .bt-cell span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    .bt-cell strong {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      color: #fff;
+    }
+
+    /* Numeric Keypad for VR Headset Receiver */
+    .code-input-display {
+      width: 100%;
+      background: #060a10;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 38px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.28em;
+      padding: 10px 12px 10px 22px;
+      outline: none;
+    }
+    .code-input-display:focus { border-color: var(--accent); }
+
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .key-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      padding: 14px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .key-btn:hover { background: var(--bg-elevated); border-color: var(--accent); }
+    .key-btn:active { transform: scale(0.98); }
+    .key-btn.util { font-family: var(--font-body); font-size: 14px; color: var(--text-muted); }
+
+    .status-line {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: rgba(20, 27, 38, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      line-height: 1.4;
+    }
+    .status-line strong { color: #fff; }
+
+    /* Collapsible Bottom Dock */
     #dock-wrapper {
       position: fixed;
-      bottom: 16px;
+      bottom: 14px;
       left: 50%;
       transform: translateX(-50%);
       width: min(980px, calc(100vw - 24px));
@@ -227,6 +404,7 @@
       gap: 12px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
       padding-bottom: 8px;
+      flex-wrap: wrap;
     }
 
     .tabs {
@@ -253,7 +431,7 @@
     .tab-btn:hover { color: #fff; }
     .tab-btn.active { background: var(--bg-elevated); color: #fff; }
 
-    .dock-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+    .dock-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
@@ -293,15 +471,15 @@
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #0b0f16;
     }
     input[type="range"]::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #0b0f16;
@@ -323,12 +501,13 @@
     }
     .mini-btn:hover { background: var(--bg-elevated); }
     .mini-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #7dd3fc; }
+    .mini-btn.connected { background: var(--ok-soft); border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
 
     #toast {
       position: fixed;
-      top: 72px;
+      top: 108px;
       right: 16px;
-      z-index: 35;
+      z-index: 50;
       padding: 9px 14px;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
@@ -349,24 +528,17 @@
       .control-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
-      #top-bar { flex-wrap: wrap; }
       .world-readout, .sep { display: none; }
-      .top-actions { width: 100%; overflow-x: auto; }
+      .top-actions { width: 100%; justify-content: flex-start; }
+      .bridge-telemetry-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
-<script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
-    }
-  }
-</script>
 </head>
 <body>
   <div id="passthrough-backdrop"></div>
   <div id="xr-canvas-container"></div>
 
+  <!-- Top Navigation & Mode Controls -->
   <header id="top-bar">
     <div class="brand-bar">
       <div class="brand-title">StrideVR</div>
@@ -375,7 +547,8 @@
     </div>
 
     <div class="top-actions">
-      <button id="btn-ble" class="btn">Connect T900D</button>
+      <button id="btn-host-bridge" class="btn bridge-host" title="Run this page on your Android phone or laptop Chrome to bridge Domyos T900D Bluetooth to Meta Quest 3">📱 Phone Bridge (Connect Treadmill)</button>
+      <button id="btn-link-phone" class="btn" title="Enter the 4-digit code shown on your phone to receive live treadmill telemetry">🥽 Link to Phone</button>
       <button id="btn-demo" class="btn active">Demo On</button>
       <button id="btn-passthrough" class="btn">Passthrough</button>
       <button id="btn-enter-vr" class="btn primary">Enter VR</button>
@@ -383,6 +556,7 @@
     </div>
   </header>
 
+  <!-- Live Telemetry Strip -->
   <div id="metrics-strip" aria-label="Live Treadmill Metrics">
     <div class="metric"><span class="metric-val" id="m-speed">0.0</span><span class="metric-unit">km/h</span></div>
     <div class="metric"><span class="metric-val" id="m-incline">0.0</span><span class="metric-unit">%</span></div>
@@ -392,13 +566,112 @@
     <div class="metric"><span class="metric-val" id="m-cal">0</span><span class="metric-unit">kcal</span></div>
   </div>
 
+  <!-- Emergency Stop Notice -->
   <div id="estop-banner" role="alert">
     <span>Emergency Stop Engaged — Speed 0.0 km/h · Incline 0.0%</span>
     <button id="btn-estop-clear" class="mini-btn">Resume Ready</button>
   </div>
 
+  <!-- Transient Toast -->
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <!-- MODAL 1: PHONE BRIDGE MODE (HOST) -->
+  <div id="modal-host" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="host-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="host-modal-title">📱 Phone Bridge (Host)</h2>
+        <button id="btn-close-host" class="mini-btn">Close</button>
+      </div>
+      <p class="modal-sub">
+        Keep this screen open on your Android phone or laptop Chrome. Enter the 4-digit code inside your Meta Quest 3 browser using <strong>“🥽 Link to Phone”</strong>.
+      </p>
+
+      <div class="room-code-box">
+        <div class="room-code-label">4-Digit Bridge Room Code</div>
+        <div class="room-code-digits" id="host-room-code">----</div>
+        <div class="room-code-meta" id="host-peer-status">Starting PeerJS host…</div>
+      </div>
+
+      <div class="inline-row">
+        <button id="btn-host-ble" class="btn primary" style="flex:1; justify-content:center;">Connect Domyos T900D (Bluetooth)</button>
+        <button id="btn-host-new-code" class="mini-btn">New Code</button>
+        <button id="btn-host-stop" class="mini-btn">Stop Host</button>
+      </div>
+
+      <div class="status-line" id="host-ble-status">
+        Treadmill: <strong>Not connected (Simulated slider fallback active)</strong>
+      </div>
+
+      <div class="bridge-telemetry-row">
+        <div class="bt-cell"><span>Speed</span><strong id="host-t-spd">0.0</strong></div>
+        <div class="bt-cell"><span>Incline</span><strong id="host-t-inc">0.0%</strong></div>
+        <div class="bt-cell"><span>Distance</span><strong id="host-t-dist">0.00</strong></div>
+        <div class="bt-cell"><span>Time</span><strong id="host-t-time">00:00</strong></div>
+      </div>
+
+      <!-- Simulated slider fallback so the bridge works immediately without physical treadmill -->
+      <div class="ctrl-group">
+        <div class="ctrl-label-row">
+          <span>Simulated Speed Fallback (km/h)</span>
+          <strong id="host-sim-spd-lbl">7.5 km/h</strong>
+        </div>
+        <input id="host-sim-spd" type="range" min="0" max="20" step="0.1" value="7.5" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label-row">
+          <span>Simulated Incline Fallback (0% – 15%)</span>
+          <strong id="host-sim-inc-lbl">0.0 %</strong>
+        </div>
+        <input id="host-sim-inc" type="range" min="0" max="15" step="0.5" value="0" />
+      </div>
+
+      <div class="status-line" id="host-last-cmd">
+        Last command from VR: <strong>None yet</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: VR HEADSET MODE (RECEIVER) -->
+  <div id="modal-client" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="client-modal-title">🥽 Link to Phone</h2>
+        <button id="btn-close-client" class="mini-btn">Close</button>
+      </div>
+      <p class="modal-sub">
+        Enter the <strong>4-digit code</strong> displayed on your phone/laptop Phone Bridge screen to stream live speed, incline, distance, and time into VR.
+      </p>
+
+      <input id="client-code-input" class="code-input-display" type="text" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="4-digit room code" />
+
+      <div class="keypad-grid" id="client-keypad">
+        <button class="key-btn" data-key="1">1</button>
+        <button class="key-btn" data-key="2">2</button>
+        <button class="key-btn" data-key="3">3</button>
+        <button class="key-btn" data-key="4">4</button>
+        <button class="key-btn" data-key="5">5</button>
+        <button class="key-btn" data-key="6">6</button>
+        <button class="key-btn" data-key="7">7</button>
+        <button class="key-btn" data-key="8">8</button>
+        <button class="key-btn" data-key="9">9</button>
+        <button class="key-btn util" data-key="clear">Clear</button>
+        <button class="key-btn" data-key="0">0</button>
+        <button class="key-btn util" data-key="del">Delete</button>
+      </div>
+
+      <div class="inline-row">
+        <button id="btn-client-connect" class="btn primary" style="flex:1; justify-content:center; padding:11px;">Connect to Phone</button>
+        <button id="btn-client-disconnect" class="mini-btn" style="padding:11px 14px;">Disconnect</button>
+      </div>
+
+      <div class="status-line" id="client-status">
+        Status: <strong>Not linked</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsible Bottom Console Dock -->
   <div id="dock-wrapper">
     <button id="dock-handle" type="button" aria-expanded="true">▾ Hide Controls</button>
     <div id="dock-panel">
@@ -409,16 +682,18 @@
           <button class="tab-btn" data-tab="audio" role="tab">Audio &amp; Music</button>
         </div>
         <div class="dock-meta">
-          <span id="ble-status-text">Bluetooth: Disconnected (Simulator active)</span>
+          <span id="ble-status-text">Source: Demo Simulator</span>
           <span>·</span>
           <span id="slope-status-text">Track Grade: 0.0%</span>
         </div>
       </div>
 
+      <!-- Tab 1: 10 Switchable Worlds -->
       <div class="tab-pane active" id="pane-worlds">
         <div class="worlds-grid" id="worlds-grid"></div>
       </div>
 
+      <!-- Tab 2: Demo Simulator & Direct BLE -->
       <div class="tab-pane" id="pane-treadmill">
         <div class="control-grid">
           <div class="ctrl-group">
@@ -450,20 +725,22 @@
 
           <div class="ctrl-group">
             <div class="ctrl-label-row">
-              <span>Workout Session</span>
+              <span>Direct Bluetooth / Session</span>
               <strong id="lbl-xr-support">Checking WebXR…</strong>
             </div>
             <div class="inline-row">
+              <button class="mini-btn" id="btn-ble-direct">Direct T900D BLE</button>
               <button class="mini-btn" id="btn-reset-stats">Reset Metrics</button>
-              <button class="mini-btn" id="btn-ble-disconnect">Disconnect BLE</button>
+              <button class="mini-btn" id="btn-ble-disconnect">Disconnect</button>
             </div>
             <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
-              Supports FTMS (0x1826) &amp; Decathlon Domyos T900D (0xfff0). Drag viewport to look around on desktop.
+              On Meta Quest 3, use <strong>Phone Bridge</strong> on your phone and <strong>Link to Phone</strong> in VR.
             </div>
           </div>
         </div>
       </div>
 
+      <!-- Tab 3: Audio & Custom Local Music -->
       <div class="tab-pane" id="pane-audio">
         <div class="control-grid">
           <div class="ctrl-group">
@@ -506,10 +783,17 @@
   </div>
 
   <script type="module">
+    /**
+     * StrideVR — Meta Quest 3 WebXR Treadmill Worlds + PeerJS Wireless Mobile Bluetooth Bridge
+     * - Three.js 0.160.0 via unpkg.com + importmap (fixes RoomEnvironment addon resolution)
+     * - PeerJS 1.5.4 via unpkg.com for Phone (Host) <-> Quest 3 (Receiver) WebRTC telemetry & control
+     * - Web Bluetooth FTMS (0x1826) + Decathlon Domyos T900D (0xfff0 / 0xfff1 / 0xfff2)
+     */
     import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const GH_TEX_BASE = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/';
+    const PEER_PREFIX = 'domyos-t900d-';
     const CORRIDOR_LEN = 320;
     const HALF_CORRIDOR = CORRIDOR_LEN * 0.5;
     const TRACK_SEGMENTS_Z = 80;
@@ -535,6 +819,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       }
     })();
 
+    // =========================================================================
+    // 1. GLOBAL STATE
+    // =========================================================================
     const state = {
       worldIndex: 0,
       worldZ: 0,
@@ -549,20 +836,34 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       passthrough: false,
       xrSession: null,
       xrMode: null,
+
       distanceM: 0,
       elapsedS: 0,
       calories: 0,
+
+      // Audio
       ambienceOn: true,
       ambienceVol: 0.45,
       musicVol: 0.65,
       musicPlaying: false,
       musicIndex: 0,
       musicTracks: [],
+
+      // Direct BLE state (used on Android/Desktop Chrome or Phone Bridge Host)
       bleConnected: false,
-      bleMode: 'none',
+      bleMode: 'none', // 'ftms' | 'domyos' | 'none'
       bleDeviceName: '',
       lastBleCmdMs: 0,
       lastBleTargetInc: -1,
+
+      // Wireless PeerJS Mobile Bridge state
+      bridgeRole: 'none',       // 'none' | 'host' | 'client'
+      bridgeConnected: false,   // true when DataConnection is open
+      bridgeRoomCode: '',
+      vrKeypadOpen: false,      // switches curved 3D console to in-VR 4-digit keypad
+      vrCodeBuffer: '',
+      lastBridgeCmdMs: 0,
+      lastBridgeTargetInc: -1,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -575,9 +876,44 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       toastTimer = setTimeout(() => el.classList.remove('show'), duration);
     }
 
-    // Procedural PBR Textures + Three.js GitHub CORS textures
+    function formatPace(kmh) {
+      if (kmh < 0.5) return '--:--';
+      const mpk = 60 / kmh;
+      return `${Math.floor(mpk)}:${String(Math.floor((mpk % 1) * 60)).padStart(2, '0')}`;
+    }
+
+    function formatTime(sec) {
+      const s = Math.floor(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+        : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function roundRectSafe(ctx, x, y, w, h, r) {
+      if (typeof ctx.roundRect === 'function') {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR TEXTURES & THREE.JS GITHUB CORS TEXTURES
+    // =========================================================================
     const texLoader = new THREE.TextureLoader();
     texLoader.setCrossOrigin('anonymous');
+
     const sharedTextures = {
       waterNormals: null,
       particleSoft: null,
@@ -637,8 +973,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         g.addColorStop(0, 'rgba(255,255,255,1)');
         g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
         g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
         sharedTextures.particleSoft = new THREE.CanvasTexture(c);
       }
       {
@@ -649,8 +984,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         ctx.bezierCurveTo(54, 18, 56, 44, 32, 58);
         ctx.bezierCurveTo(8, 44, 10, 18, 32, 6);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(32, 10); ctx.lineTo(32, 56); ctx.stroke();
         sharedTextures.leafTex = new THREE.CanvasTexture(c);
       }
@@ -659,8 +993,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         const img = ctx.createImageData(256, 256);
         for (let y = 0; y < 256; y++) {
           for (let x = 0; x < 256; x++) {
-            const u = x / 256 * Math.PI * 2;
-            const v = y / 256 * Math.PI * 2;
+            const u = x / 256 * Math.PI * 2, v = y / 256 * Math.PI * 2;
             const h = 0.5 + 0.2 * Math.sin(u * 4 + v * 2) + 0.16 * Math.cos(u * 7 - v * 5) + 0.12 * Math.sin(u * 11 + v * 9);
             const g = Math.max(0, Math.min(255, Math.floor(h * 255)));
             const p = (y * 256 + x) * 4;
@@ -678,10 +1011,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
             tex.repeat.set(6, 14);
             tex.colorSpace = THREE.NoColorSpace;
             sharedTextures.waterNormals = tex;
-            if (activeOceanMat) {
-              activeOceanMat.normalMap = tex;
-              activeOceanMat.needsUpdate = true;
-            }
+            if (activeOceanMat) { activeOceanMat.normalMap = tex; activeOceanMat.needsUpdate = true; }
           },
           undefined,
           () => {}
@@ -728,9 +1058,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
             const v = 115 + Math.floor(Math.random() * 48);
             const warm = Math.floor((Math.random() - 0.4) * 20);
             ctx.fillStyle = `rgb(${v + warm},${v + Math.floor(warm * 0.5)},${v - Math.floor(warm * 0.4)})`;
-            ctx.beginPath(); ctx.roundRect(x + 3, y + 3, cw - 6, rh - 6, 8); ctx.fill();
+            roundRectSafe(ctx, x + 3, y + 3, cw - 6, rh - 6, 8); ctx.fill();
             hctx.fillStyle = `rgb(${180 + Math.floor(Math.random() * 50)},${180 + Math.floor(Math.random() * 50)},180)`;
-            hctx.beginPath(); hctx.roundRect(x + 4, y + 4, cw - 8, rh - 8, 8); hctx.fill();
+            roundRectSafe(hctx, x + 4, y + 4, cw - 8, rh - 8, 8); hctx.fill();
           }
         }
         sharedTextures.cobbleMap = { map: finalizeTex(c, true, 1, 24), normalMap: generateNormalFromHeight(hc, 3.0) };
@@ -744,10 +1074,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
           ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
           ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
         }
-        ctx.fillStyle = 'rgba(226,232,240,0.85)';
-        ctx.fillRect(18, 0, 8, 512); ctx.fillRect(486, 0, 8, 512);
-        ctx.fillStyle = '#fbbf24';
-        for (let y = 0; y < 512; y += 128) ctx.fillRect(251, y + 20, 10, 74);
+        ctx.fillStyle = 'rgba(226,232,240,0.85)'; ctx.fillRect(18, 0, 8, 512); ctx.fillRect(486, 0, 8, 512);
+        ctx.fillStyle = '#fbbf24'; for (let y = 0; y < 512; y += 128) ctx.fillRect(251, y + 20, 10, 74);
         sharedTextures.asphaltMap = { map: finalizeTex(c, true, 1, 16) };
       }
       {
@@ -811,7 +1139,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       });
     }
 
-    // Renderer, Scene, Camera & Lighting
+    // =========================================================================
+    // 3. RENDERER, SCENE, CAMERA & LIGHTING
+    // =========================================================================
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       alpha: true,
@@ -873,7 +1203,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     buildProceduralAssets();
 
-    // Custom Sky Dome Shader
+    // =========================================================================
+    // 4. CUSTOM SKY DOME SHADER
+    // =========================================================================
     const skyUniforms = {
       uTime: { value: 0 },
       uZenith: { value: new THREE.Color('#1a6dd4') },
@@ -953,7 +1285,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), skyMat);
     scene.add(skyMesh);
 
-    // Composite Procedural Props
+    // =========================================================================
+    // 5. COMPOSITE PROCEDURAL PROPS & 10 MODULAR 3D WORLDS
+    // =========================================================================
     function createPalmTreeGroup() {
       const g = new THREE.Group();
       const curve = new THREE.CatmullRomCurve3([
@@ -1067,7 +1401,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       return g;
     }
 
-    // World Manager + 10 Modular World Configurations
     let activeWorldGroup = null, activeOceanMat = null, activeParticles = null, activeTrackMesh = null, worldTickFn = null;
     let scrollingProps = [];
 
@@ -1083,9 +1416,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       if (!trackMesh) return;
       const pos = trackMesh.geometry.attributes.position;
       const baseH = worldDef.elevation(worldZ);
-      for (let i = 0; i < pos.count; i++) {
-        pos.setY(i, worldDef.elevation(worldZ - pos.getZ(i)) - baseH);
-      }
+      for (let i = 0; i < pos.count; i++) pos.setY(i, worldDef.elevation(worldZ - pos.getZ(i)) - baseH);
       pos.needsUpdate = true;
       trackMesh.geometry.computeVertexNormals();
     }
@@ -1504,7 +1835,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       vrConsole.dirty = true;
     }
 
-    // Spatial Web Audio Engine + Custom Local Music Player
+    // =========================================================================
+    // 6. SPATIAL WEB AUDIO + CUSTOM LOCAL MUSIC PLAYER
+    // =========================================================================
     const audioEngine = {
       ctx: null, ambGain: null, ambCleanup: [], audioEl: new Audio(), musicGain: null,
       init() {
@@ -1594,7 +1927,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     }
     window.addEventListener('pointerdown', () => audioEngine.init(), { once: true });
 
-    // Web Bluetooth: FTMS (0x1826) + Decathlon Domyos T900D (0xfff0/0xfff1/0xfff2)
+    // =========================================================================
+    // 7. WEB BLUETOOTH — DOMYOS T900D (acceptAllDevices: true + optionalServices [0x1826, 0xfff0])
+    // =========================================================================
     const FTMS_SERVICE = 0x1826, FTMS_TREADMILL_DATA = 0x2acd, FTMS_CONTROL_POINT = 0x2ad9;
     const DOMYOS_SERVICE = 0xfff0, DOMYOS_NOTIFY = 0xfff1, DOMYOS_WRITE = 0xfff2;
     let bleDevice = null, ftmsControlChar = null, domyosWriteChar = null;
@@ -1610,17 +1945,32 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     function parseFTMS(dv) {
       const flags = dv.getUint16(0, true); let off = 2;
-      if ((flags & 0x01) === 0) { state.targetSpeedKmh = dv.getUint16(off, true) * 0.01; off += 2; }
+      if ((flags & 0x01) === 0 && off + 2 <= dv.byteLength) {
+        state.targetSpeedKmh = THREE.MathUtils.clamp(dv.getUint16(off, true) * 0.01, 0, 20);
+        off += 2;
+      }
       if (flags & 0x02) off += 2;
-      if (flags & 0x04) { state.distanceM = Math.max(state.distanceM, dv.getUint8(off) | (dv.getUint8(off + 1) << 8) | (dv.getUint8(off + 2) << 16)); off += 3; }
-      if (flags & 0x08) { state.targetInclinePct = THREE.MathUtils.clamp(dv.getInt16(off, true) * 0.1, 0, 15); off += 4; }
+      if (flags & 0x04 && off + 3 <= dv.byteLength) {
+        const d = dv.getUint8(off) | (dv.getUint8(off + 1) << 8) | (dv.getUint8(off + 2) << 16);
+        state.distanceM = Math.max(state.distanceM, d);
+        off += 3;
+      }
+      if (flags & 0x08 && off + 2 <= dv.byteLength) {
+        state.targetInclinePct = THREE.MathUtils.clamp(dv.getInt16(off, true) * 0.1, 0, 15);
+        off += 4;
+      }
       if (flags & 0x10) off += 4;
       if (flags & 0x20) off += 1;
       if (flags & 0x40) off += 1;
-      if (flags & 0x80) { state.calories = dv.getUint16(off, true); off += 5; }
+      if (flags & 0x80 && off + 2 <= dv.byteLength) {
+        state.calories = dv.getUint16(off, true);
+        off += 5;
+      }
       if (flags & 0x100) off += 1;
       if (flags & 0x200) off += 1;
-      if (flags & 0x400) state.elapsedS = Math.max(state.elapsedS, dv.getUint16(off, true));
+      if (flags & 0x400 && off + 2 <= dv.byteLength) {
+        state.elapsedS = Math.max(state.elapsedS, dv.getUint16(off, true));
+      }
     }
 
     function parseDomyos(dv) {
@@ -1633,46 +1983,69 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     }
 
     async function connectDomyosBLE() {
-      if (!navigator.bluetooth) { showToast('Web Bluetooth unavailable. Use Meta Quest Browser or Chrome.', 4500); return; }
+      if (!navigator.bluetooth) {
+        showToast('Web Bluetooth unavailable here. Use Android/Laptop Chrome for Phone Bridge.', 4500);
+        return false;
+      }
       try {
+        // acceptAllDevices: true ensures Domyos T900D always appears even without advertising 0x1826
         bleDevice = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [FTMS_SERVICE] }, { services: [DOMYOS_SERVICE] }, { namePrefix: 'Domyos' }, { namePrefix: 'TC-' }],
+          acceptAllDevices: true,
           optionalServices: [FTMS_SERVICE, DOMYOS_SERVICE],
         });
+
         bleDevice.addEventListener('gattserverdisconnected', () => {
-          state.bleConnected = false; state.bleMode = 'none'; ftmsControlChar = null; domyosWriteChar = null; updateBleUI();
+          state.bleConnected = false; state.bleMode = 'none';
+          ftmsControlChar = null; domyosWriteChar = null;
+          updateConnectionUI();
           showToast('Treadmill Bluetooth disconnected');
         });
+
         const server = await bleDevice.gatt.connect();
-        state.bleDeviceName = bleDevice.name || 'Domyos Treadmill';
+        state.bleDeviceName = bleDevice.name || 'Domyos T900D';
+
+        // Prefer standard FTMS (0x1826)
         try {
           const svc = await server.getPrimaryService(FTMS_SERVICE);
           const dc = await svc.getCharacteristic(FTMS_TREADMILL_DATA);
           dc.addEventListener('characteristicvaluechanged', (e) => parseFTMS(e.target.value));
           await dc.startNotifications();
-          try { ftmsControlChar = await svc.getCharacteristic(FTMS_CONTROL_POINT); await ftmsControlChar.writeValue(new Uint8Array([0x00])); } catch {}
-          state.bleMode = 'ftms'; state.bleConnected = true; state.demoMode = false; updateBleUI();
-          showToast(`Connected (FTMS): ${state.bleDeviceName}`); return;
+          try {
+            ftmsControlChar = await svc.getCharacteristic(FTMS_CONTROL_POINT);
+            await ftmsControlChar.writeValue(new Uint8Array([0x00])); // Request Control
+          } catch {}
+          state.bleMode = 'ftms'; state.bleConnected = true; state.demoMode = false;
+          updateConnectionUI();
+          showToast(`Connected (FTMS): ${state.bleDeviceName}`);
+          return true;
         } catch {}
+
+        // Fallback: Decathlon Domyos custom service (0xfff0 / 0xfff1 / 0xfff2)
         const ds = await server.getPrimaryService(DOMYOS_SERVICE);
         const nc = await ds.getCharacteristic(DOMYOS_NOTIFY);
         domyosWriteChar = await ds.getCharacteristic(DOMYOS_WRITE);
         nc.addEventListener('characteristicvaluechanged', (e) => parseDomyos(e.target.value));
         await nc.startNotifications();
         try { await domyosWriteChar.writeValue(buildDomyosPacket([0xa9, 0x00, 0x07, 0x01])); } catch {}
-        state.bleMode = 'domyos'; state.bleConnected = true; state.demoMode = false; updateBleUI();
+        state.bleMode = 'domyos'; state.bleConnected = true; state.demoMode = false;
+        updateConnectionUI();
         showToast(`Connected (Domyos): ${state.bleDeviceName}`);
+        return true;
       } catch (err) {
         if (err?.name !== 'NotFoundError') showToast(`Bluetooth error: ${err.message || err}`);
+        return false;
       }
     }
 
     function disconnectBLE() {
       if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect();
-      state.bleConnected = false; state.bleMode = 'none'; state.demoMode = true; updateBleUI();
+      state.bleConnected = false; state.bleMode = 'none';
+      ftmsControlChar = null; domyosWriteChar = null;
+      if (state.bridgeRole !== 'client') state.demoMode = true;
+      updateConnectionUI();
     }
 
-    function sendTreadmillSpeed(kmh) {
+    function sendBleSpeed(kmh) {
       const v = THREE.MathUtils.clamp(kmh, 0, 20);
       if (ftmsControlChar) {
         const raw = Math.round(v * 100);
@@ -1682,7 +2055,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       }
     }
 
-    function sendTreadmillIncline(pct) {
+    function sendBleIncline(pct) {
       const v = THREE.MathUtils.clamp(pct, 0, 15);
       if (ftmsControlChar) {
         const raw = Math.round(v * 10);
@@ -1692,37 +2065,291 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       }
     }
 
-    async function triggerEmergencyStop() {
-      state.estopActive = true; state.autoIncline = false; state.targetSpeedKmh = 0; state.targetInclinePct = 0;
-      $('slider-speed').value = 0; $('slider-incline').value = 0;
-      $('lbl-speed-slider').textContent = '0.0 km/h'; $('lbl-incline-slider').textContent = '0.0 %';
-      $('btn-auto-incline').textContent = 'Auto-Incline: OFF'; $('btn-auto-incline').classList.remove('active');
-      $('estop-banner').classList.add('visible');
+    async function sendBleStop() {
       if (ftmsControlChar) {
         await ftmsControlChar.writeValue(new Uint8Array([0x08, 0x01])).catch(() => {});
         await ftmsControlChar.writeValue(new Uint8Array([0x03, 0x00, 0x00])).catch(() => {});
-      } else if (domyosWriteChar) { sendTreadmillSpeed(0); sendTreadmillIncline(0); }
-      showToast('EMERGENCY STOP: Speed 0.0 km/h · Incline 0.0%', 4000);
-      vrConsole.dirty = true;
-    }
-
-    function updateBleUI() {
-      const btn = $('btn-ble');
-      if (state.bleConnected) {
-        btn.textContent = state.bleDeviceName.slice(0, 14); btn.classList.add('connected');
-        $('ble-status-text').textContent = `Bluetooth: Connected (${state.bleMode.toUpperCase()})`;
-      } else {
-        btn.textContent = 'Connect T900D'; btn.classList.remove('connected');
-        $('ble-status-text').textContent = state.demoMode ? 'Bluetooth: Disconnected (Simulator active)' : 'Bluetooth: Disconnected';
+      } else if (domyosWriteChar) {
+        sendBleSpeed(0);
+        sendBleIncline(0);
       }
-      $('btn-demo').textContent = state.demoMode ? 'Demo On' : 'Demo Off';
-      $('btn-demo').classList.toggle('active', state.demoMode);
+    }
+
+    // =========================================================================
+    // 8. WIRELESS MOBILE BLUETOOTH BRIDGE (PeerJS 1.5.4 Host <-> VR Receiver)
+    // =========================================================================
+    let peerInstance = null;
+    let peerConn = null;
+    let hostStreamTimer = 0;
+
+    function destroyPeer() {
+      clearInterval(hostStreamTimer);
+      hostStreamTimer = 0;
+      if (peerConn) { try { peerConn.close(); } catch {} peerConn = null; }
+      if (peerInstance) { try { peerInstance.destroy(); } catch {} peerInstance = null; }
+      state.bridgeConnected = false;
+    }
+
+    function random4DigitCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    // --- HOST MODE (Android Phone / Laptop Chrome) ---
+    function startPhoneBridgeHost(attempt = 0) {
+      if (typeof window.Peer !== 'function') {
+        showToast('PeerJS failed to load from unpkg.com. Check internet connection.', 4500);
+        $('host-peer-status').textContent = 'PeerJS library unavailable.';
+        return;
+      }
+      destroyPeer();
+      state.bridgeRole = 'host';
+      const code = random4DigitCode();
+      state.bridgeRoomCode = code;
+      $('host-room-code').textContent = code;
+      $('host-peer-status').textContent = 'Registering room code on PeerJS…';
+      updateConnectionUI();
+
+      const peer = new window.Peer(PEER_PREFIX + code, { debug: 1 });
+      peerInstance = peer;
+
+      peer.on('open', () => {
+        $('host-peer-status').textContent = 'Ready — waiting for Meta Quest 3 to enter code';
+        // Stream telemetry every 150ms (works for both real BLE and simulated sliders!)
+        hostStreamTimer = setInterval(streamTelemetryToVR, 150);
+      });
+
+      peer.on('connection', (conn) => {
+        if (peerConn) { try { peerConn.close(); } catch {} }
+        peerConn = conn;
+        conn.on('open', () => {
+          state.bridgeConnected = true;
+          $('host-peer-status').textContent = 'VR Headset Linked — streaming live telemetry';
+          showToast('Meta Quest 3 linked to Phone Bridge!');
+          updateConnectionUI();
+          streamTelemetryToVR();
+        });
+        conn.on('data', (msg) => handleCommandFromVR(msg));
+        conn.on('close', () => {
+          if (peerConn === conn) {
+            peerConn = null;
+            state.bridgeConnected = false;
+            $('host-peer-status').textContent = 'VR Headset disconnected — waiting for reconnect';
+            updateConnectionUI();
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        if (err?.type === 'unavailable-id' && attempt < 5) {
+          startPhoneBridgeHost(attempt + 1);
+          return;
+        }
+        $('host-peer-status').textContent = `PeerJS error: ${err?.type || err?.message || err}`;
+      });
+    }
+
+    function stopPhoneBridgeHost() {
+      destroyPeer();
+      state.bridgeRole = 'none';
+      state.bridgeRoomCode = '';
+      $('host-room-code').textContent = '----';
+      $('host-peer-status').textContent = 'Host stopped';
+      updateConnectionUI();
+    }
+
+    function streamTelemetryToVR() {
+      if (state.bridgeRole !== 'host' || !peerConn || !peerConn.open) return;
+      const spd = state.bleConnected ? state.targetSpeedKmh : parseFloat($('host-sim-spd').value) || 0;
+      const inc = state.bleConnected ? state.targetInclinePct : parseFloat($('host-sim-inc').value) || 0;
+      const payload = {
+        type: 'telemetry',
+        speed: Number(spd.toFixed(2)),
+        incline: Number(inc.toFixed(1)),
+        distance: Math.round(state.distanceM),
+        time: Math.round(state.elapsedS),
+        calories: Math.round(state.calories),
+        source: state.bleConnected ? state.bleMode : 'sim',
+      };
+      try { peerConn.send(payload); } catch {}
+    }
+
+    function handleCommandFromVR(msg) {
+      if (!msg || typeof msg !== 'object' || msg.type !== 'cmd') return;
+      if (msg.estop) {
+        state.targetSpeedKmh = 0;
+        state.targetInclinePct = 0;
+        $('host-sim-spd').value = 0;
+        $('host-sim-inc').value = 0;
+        $('host-sim-spd-lbl').textContent = '0.0 km/h';
+        $('host-sim-inc-lbl').textContent = '0.0 %';
+        $('host-last-cmd').innerHTML = 'Last command from VR: <strong>EMERGENCY STOP (0% incline)</strong>';
+        if (state.bleConnected) sendBleStop();
+        streamTelemetryToVR();
+        return;
+      }
+      const parts = [];
+      if (typeof msg.speed === 'number' && Number.isFinite(msg.speed)) {
+        const s = THREE.MathUtils.clamp(msg.speed, 0, 20);
+        state.targetSpeedKmh = s;
+        $('host-sim-spd').value = s;
+        $('host-sim-spd-lbl').textContent = `${s.toFixed(1)} km/h`;
+        if (state.bleConnected) sendBleSpeed(s);
+        parts.push(`Speed ${s.toFixed(1)} km/h`);
+      }
+      if (typeof msg.incline === 'number' && Number.isFinite(msg.incline)) {
+        const inc = THREE.MathUtils.clamp(msg.incline, 0, 15);
+        state.targetInclinePct = inc;
+        $('host-sim-inc').value = inc;
+        $('host-sim-inc-lbl').textContent = `${inc.toFixed(1)} %`;
+        if (state.bleConnected) sendBleIncline(inc);
+        parts.push(`Incline ${inc.toFixed(1)}%`);
+      }
+      if (parts.length) {
+        $('host-last-cmd').innerHTML = `Last command from VR: <strong>${parts.join(' · ')}</strong>`;
+      }
+    }
+
+    // --- CLIENT MODE (Meta Quest 3 VR Receiver) ---
+    function connectVRToPhone(codeInput) {
+      const code = String(codeInput || '').replace(/\D/g, '').slice(0, 4);
+      if (code.length !== 4) {
+        showToast('Please enter a 4-digit numeric room code');
+        $('client-status').innerHTML = 'Status: <strong>Enter all 4 digits</strong>';
+        return;
+      }
+      if (typeof window.Peer !== 'function') {
+        showToast('PeerJS failed to load from unpkg.com');
+        $('client-status').innerHTML = 'Status: <strong>PeerJS unavailable</strong>';
+        return;
+      }
+
+      destroyPeer();
+      state.bridgeRole = 'client';
+      state.bridgeRoomCode = code;
+      $('client-code-input').value = code;
+      $('client-status').innerHTML = `Status: <strong>Connecting to room ${code}…</strong>`;
+      vrConsole.dirty = true;
+
+      const peer = new window.Peer({ debug: 1 });
+      peerInstance = peer;
+
+      peer.on('open', () => {
+        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+        peerConn = conn;
+
+        conn.on('open', () => {
+          state.bridgeConnected = true;
+          state.demoMode = false;
+          state.vrKeypadOpen = false;
+          $('client-status').innerHTML = `Status: <strong>Linked to Phone (Room ${code})</strong>`;
+          showToast(`Linked to Phone Bridge (${code})!`);
+          updateConnectionUI();
+          $('modal-client').classList.remove('open');
+        });
+
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object' || msg.type !== 'telemetry') return;
+          if (typeof msg.speed === 'number' && Number.isFinite(msg.speed)) {
+            state.targetSpeedKmh = THREE.MathUtils.clamp(msg.speed, 0, 20);
+          }
+          if (typeof msg.incline === 'number' && Number.isFinite(msg.incline) && !state.autoIncline) {
+            state.targetInclinePct = THREE.MathUtils.clamp(msg.incline, 0, 15);
+          }
+          if (typeof msg.distance === 'number' && Number.isFinite(msg.distance) && msg.distance > 0) {
+            state.distanceM = Math.max(state.distanceM, msg.distance);
+          }
+          if (typeof msg.time === 'number' && Number.isFinite(msg.time) && msg.time > 0) {
+            state.elapsedS = Math.max(state.elapsedS, msg.time);
+          }
+          if (typeof msg.calories === 'number' && Number.isFinite(msg.calories) && msg.calories > 0) {
+            state.calories = Math.max(state.calories, msg.calories);
+          }
+        });
+
+        conn.on('close', () => {
+          if (peerConn === conn) {
+            peerConn = null;
+            state.bridgeConnected = false;
+            $('client-status').innerHTML = 'Status: <strong>Disconnected from phone</strong>';
+            showToast('Phone Bridge disconnected');
+            updateConnectionUI();
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        state.bridgeConnected = false;
+        const msg = err?.type === 'peer-unavailable'
+          ? `Room ${code} not found. Check Phone Bridge screen.`
+          : `Connection error: ${err?.type || err?.message || err}`;
+        $('client-status').innerHTML = `Status: <strong>${msg}</strong>`;
+        showToast(msg, 4000);
+        updateConnectionUI();
+      });
+    }
+
+    function disconnectVRFromPhone() {
+      destroyPeer();
+      state.bridgeRole = 'none';
+      state.bridgeRoomCode = '';
+      if (!state.bleConnected) state.demoMode = true;
+      $('client-status').innerHTML = 'Status: <strong>Not linked</strong>';
+      updateConnectionUI();
+    }
+
+    function sendCommandToPhone(cmdObj) {
+      if (state.bridgeRole !== 'client' || !peerConn || !peerConn.open) return;
+      try { peerConn.send({ type: 'cmd', ...cmdObj }); } catch {}
+    }
+
+    function updateConnectionUI() {
+      const hostBtn = $('btn-host-bridge');
+      const linkBtn = $('btn-link-phone');
+      const demoBtn = $('btn-demo');
+      const st = $('ble-status-text');
+
+      hostBtn.classList.toggle('connected', state.bridgeRole === 'host' && state.bridgeConnected);
+      linkBtn.classList.toggle('connected', state.bridgeRole === 'client' && state.bridgeConnected);
+
+      if (state.bridgeRole === 'host') {
+        hostBtn.textContent = state.bridgeConnected ? `📱 Bridge Linked (${state.bridgeRoomCode})` : `📱 Bridge Host (${state.bridgeRoomCode})`;
+        $('host-ble-status').innerHTML = state.bleConnected
+          ? `Treadmill: <strong>Connected — ${state.bleDeviceName} (${state.bleMode.toUpperCase()})</strong>`
+          : 'Treadmill: <strong>Not connected (Simulated slider fallback active)</strong>';
+        st.textContent = state.bridgeConnected ? `Host Bridge (${state.bridgeRoomCode}) -> VR` : `Host Bridge (${state.bridgeRoomCode}) waiting`;
+      } else {
+        hostBtn.textContent = '📱 Phone Bridge (Connect Treadmill)';
+      }
+
+      if (state.bridgeRole === 'client' && state.bridgeConnected) {
+        linkBtn.textContent = `🥽 Linked (${state.bridgeRoomCode})`;
+        st.textContent = `Source: Phone Bridge (${state.bridgeRoomCode})`;
+      } else {
+        linkBtn.textContent = '🥽 Link to Phone';
+        if (state.bleConnected) st.textContent = `Source: Direct BLE (${state.bleMode.toUpperCase()})`;
+        else if (state.bridgeRole !== 'host') st.textContent = state.demoMode ? 'Source: Demo Simulator' : 'Source: Disconnected';
+      }
+
+      demoBtn.textContent = state.demoMode ? 'Demo On' : 'Demo Off';
+      demoBtn.classList.toggle('active', state.demoMode);
       vrConsole.dirty = true;
     }
 
-    // Curved Floating VR Dashboard (Meta Quest 3 Controllers + Hand Pinch)
+    // =========================================================================
+    // 9. ERGONOMIC CURVED FLOATING VR CONSOLE (+ IN-VR 4-DIGIT KEYPAD)
+    // =========================================================================
     const VR_W = 1536, VR_H = 680;
-    const vrConsole = { group: new THREE.Group(), mesh: null, canvas: document.createElement('canvas'), ctx: null, texture: null, buttons: [], hoveredIdx: -1, dirty: true };
+    const vrConsole = {
+      group: new THREE.Group(),
+      mesh: null,
+      canvas: document.createElement('canvas'),
+      ctx: null,
+      texture: null,
+      mainButtons: [],
+      keypadButtons: [],
+      hoveredIdx: -1,
+      dirty: true,
+    };
 
     function initVRConsole() {
       vrConsole.canvas.width = VR_W; vrConsole.canvas.height = VR_H;
@@ -1744,36 +2371,112 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       vrConsole.group.visible = false;
       runnerRig.add(vrConsole.group);
 
-      const btns = [];
-      WORLDS.forEach((w, i) => btns.push({
-        x: 48 + (i % 5) * 204, y: 198 + Math.floor(i / 5) * 68, w: 190, h: 56,
+      // Main dashboard interactive buttons
+      const main = [];
+      WORLDS.forEach((w, i) => main.push({
+        x: 48 + (i % 5) * 204, y: 194 + Math.floor(i / 5) * 66, w: 190, h: 54,
         label: w.short, kind: 'world', idx: i, action: () => loadWorld(i),
       }));
-      btns.push(
-        { x: 48, y: 365, w: 120, h: 66, label: 'SPD −', kind: 'ctrl', action: () => nudgeSpeed(-0.5) },
-        { x: 180, y: 365, w: 120, h: 66, label: 'SPD +', kind: 'ctrl', action: () => nudgeSpeed(0.5) },
-        { x: 328, y: 365, w: 120, h: 66, label: 'INC −', kind: 'ctrl', action: () => nudgeIncline(-1) },
-        { x: 460, y: 365, w: 120, h: 66, label: 'INC +', kind: 'ctrl', action: () => nudgeIncline(1) },
-        { x: 608, y: 365, w: 230, h: 66, label: 'AUTO-INC', kind: 'toggle-auto', action: () => toggleAutoIncline() },
-        { x: 856, y: 365, w: 198, h: 66, label: 'DEMO', kind: 'toggle-demo', action: () => toggleDemoMode() },
-        { x: 48, y: 468, w: 160, h: 68, label: 'PREV', kind: 'ctrl', action: () => nextMusicTrack(-1) },
-        { x: 222, y: 468, w: 190, h: 68, label: 'PLAY/PAUSE', kind: 'music-play', action: () => toggleMusicPlay() },
-        { x: 426, y: 468, w: 160, h: 68, label: 'NEXT', kind: 'ctrl', action: () => nextMusicTrack(1) },
-        { x: 608, y: 468, w: 230, h: 68, label: 'PASSTHROUGH', kind: 'toggle-mr', action: () => togglePassthrough() },
-        { x: 1110, y: 198, w: 378, h: 210, label: 'STOP / 0%', kind: 'estop', action: () => triggerEmergencyStop() },
-        { x: 1110, y: 428, w: 378, h: 108, label: 'EXIT VR', kind: 'ctrl', action: () => exitXR() }
+      main.push(
+        { x: 48, y: 344, w: 120, h: 66, label: 'SPD −', kind: 'ctrl', action: () => nudgeSpeed(-0.5) },
+        { x: 180, y: 344, w: 120, h: 66, label: 'SPD +', kind: 'ctrl', action: () => nudgeSpeed(0.5) },
+        { x: 328, y: 344, w: 120, h: 66, label: 'INC −', kind: 'ctrl', action: () => nudgeIncline(-1) },
+        { x: 460, y: 344, w: 120, h: 66, label: 'INC +', kind: 'ctrl', action: () => nudgeIncline(1) },
+        { x: 608, y: 344, w: 230, h: 66, label: 'AUTO-INC', kind: 'toggle-auto', action: () => toggleAutoIncline() },
+        { x: 856, y: 344, w: 198, h: 66, label: 'DEMO', kind: 'toggle-demo', action: () => toggleDemoMode() },
+
+        { x: 48, y: 440, w: 132, h: 72, label: 'PREV', kind: 'ctrl', action: () => nextMusicTrack(-1) },
+        { x: 192, y: 440, w: 170, h: 72, label: 'PLAY/PAUSE', kind: 'music-play', action: () => toggleMusicPlay() },
+        { x: 374, y: 440, w: 132, h: 72, label: 'NEXT', kind: 'ctrl', action: () => nextMusicTrack(1) },
+        { x: 522, y: 440, w: 256, h: 72, label: 'PASSTHROUGH', kind: 'toggle-mr', action: () => togglePassthrough() },
+        { x: 794, y: 440, w: 260, h: 72, label: 'LINK PHONE', kind: 'toggle-link', action: () => {
+          state.vrKeypadOpen = true;
+          state.vrCodeBuffer = state.bridgeRoomCode || '';
+          vrConsole.hoveredIdx = -1;
+          vrConsole.dirty = true;
+        }},
+
+        { x: 1110, y: 194, w: 378, h: 210, label: 'STOP / 0%', kind: 'estop', action: () => triggerEmergencyStop() },
+        { x: 1110, y: 422, w: 378, h: 90, label: 'EXIT VR', kind: 'ctrl', action: () => exitXR() }
       );
-      vrConsole.buttons = btns;
+      vrConsole.mainButtons = main;
+
+      // In-VR 4-digit Numeric Keypad for linking to Phone Bridge without removing headset
+      const kp = [];
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'DEL'];
+      keys.forEach((k, i) => {
+        const col = i % 3, row = Math.floor(i / 3);
+        kp.push({
+          x: 520 + col * 172, y: 168 + row * 94, w: 156, h: 80, label: k, kind: 'key',
+          action: () => {
+            if (k === 'CLR') state.vrCodeBuffer = '';
+            else if (k === 'DEL') state.vrCodeBuffer = state.vrCodeBuffer.slice(0, -1);
+            else if (state.vrCodeBuffer.length < 4) state.vrCodeBuffer += k;
+            vrConsole.dirty = true;
+          },
+        });
+      });
+      kp.push(
+        { x: 1080, y: 168, w: 360, h: 120, label: 'CONNECT', kind: 'kp-connect', action: () => connectVRToPhone(state.vrCodeBuffer) },
+        { x: 1080, y: 312, w: 360, h: 96, label: 'DISCONNECT', kind: 'ctrl', action: () => disconnectVRFromPhone() },
+        { x: 1080, y: 432, w: 360, h: 96, label: 'BACK TO HUD', kind: 'ctrl', action: () => { state.vrKeypadOpen = false; vrConsole.hoveredIdx = -1; vrConsole.dirty = true; } }
+      );
+      vrConsole.keypadButtons = kp;
+
       drawVRConsole();
+    }
+
+    function activeVRButtons() {
+      return state.vrKeypadOpen ? vrConsole.keypadButtons : vrConsole.mainButtons;
     }
 
     function drawVRConsole() {
       const ctx = vrConsole.ctx;
       ctx.clearRect(0, 0, VR_W, VR_H);
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.92)';
-      ctx.beginPath(); ctx.roundRect(12, 12, VR_W - 24, VR_H - 24, 34); ctx.fill();
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.94)';
+      roundRectSafe(ctx, 12, 12, VR_W - 24, VR_H - 24, 34); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'; ctx.stroke();
 
+      if (state.vrKeypadOpen) {
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 46px sans-serif';
+        ctx.fillText('Link to Phone Bridge', 72, 108);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '500 24px sans-serif';
+        ctx.fillText('Enter the 4-digit code shown on your phone', 72, 148);
+
+        // Display entered code
+        ctx.fillStyle = '#060a10'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+        roundRectSafe(ctx, 72, 198, 396, 150, 18); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 92px monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(state.vrCodeBuffer.padEnd(4, '•'), 270, 274);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+        const stText = state.bridgeRole === 'client' && state.bridgeConnected
+          ? `Linked: Room ${state.bridgeRoomCode}`
+          : 'Not linked yet';
+        ctx.fillStyle = state.bridgeConnected ? '#34d399' : '#94a3b8';
+        ctx.font = '600 26px sans-serif';
+        ctx.fillText(stText, 72, 412);
+
+        vrConsole.keypadButtons.forEach((b, idx) => {
+          const hov = idx === vrConsole.hoveredIdx;
+          let fill = b.kind === 'kp-connect' ? '#0284c7' : 'rgba(30, 41, 59, 0.94)';
+          let stroke = hov ? '#7dd3fc' : 'rgba(148, 163, 184, 0.35)';
+          if (hov && b.kind !== 'kp-connect') fill = 'rgba(56, 189, 248, 0.28)';
+          ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = hov ? 4 : 2;
+          roundRectSafe(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = b.kind === 'key' ? 'bold 34px monospace' : 'bold 28px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        });
+
+        vrConsole.texture.needsUpdate = true;
+        vrConsole.dirty = false;
+        return;
+      }
+
+      // Main telemetry header
       const metrics = [
         { k: 'SPEED', v: state.currentSpeedKmh.toFixed(1), u: 'km/h' },
         { k: 'INCLINE', v: state.currentInclinePct.toFixed(1), u: '%' },
@@ -1793,36 +2496,42 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(48, 166); ctx.lineTo(VR_W - 48, 166); ctx.stroke();
 
-      vrConsole.buttons.forEach((b, idx) => {
+      vrConsole.mainButtons.forEach((b, idx) => {
         const hov = idx === vrConsole.hoveredIdx;
         let fill = 'rgba(30, 41, 59, 0.92)', stroke = 'rgba(148, 163, 184, 0.35)', label = b.label;
         if (b.kind === 'world' && b.idx === state.worldIndex) { fill = 'rgba(14, 165, 233, 0.35)'; stroke = '#38bdf8'; }
         else if (b.kind === 'toggle-auto') { label = `AUTO-INC: ${state.autoIncline ? 'ON' : 'OFF'}`; if (state.autoIncline) { fill = 'rgba(16,185,129,0.3)'; stroke = '#34d399'; } }
         else if (b.kind === 'toggle-demo') { label = `DEMO: ${state.demoMode ? 'ON' : 'OFF'}`; if (state.demoMode) { fill = 'rgba(14,165,233,0.3)'; stroke = '#38bdf8'; } }
         else if (b.kind === 'toggle-mr') { label = `MR PASS: ${state.passthrough ? 'ON' : 'OFF'}`; if (state.passthrough) { fill = 'rgba(245,158,11,0.3)'; stroke = '#fbbf24'; } }
+        else if (b.kind === 'toggle-link') {
+          label = state.bridgeRole === 'client' && state.bridgeConnected ? `LINKED ${state.bridgeRoomCode}` : '🥽 LINK TO PHONE';
+          if (state.bridgeRole === 'client' && state.bridgeConnected) { fill = 'rgba(16,185,129,0.32)'; stroke = '#34d399'; }
+        }
         else if (b.kind === 'music-play') label = state.musicPlaying ? 'PAUSE MUSIC' : 'PLAY MUSIC';
         else if (b.kind === 'estop') { fill = hov ? '#ef4444' : '#b91c1c'; stroke = '#fca5a5'; }
         if (hov && b.kind !== 'estop') { fill = 'rgba(56, 189, 248, 0.28)'; stroke = '#7dd3fc'; }
 
         ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = hov ? 4 : 2;
-        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f8fafc'; ctx.font = b.kind === 'estop' ? 'bold 54px sans-serif' : '600 24px sans-serif';
+        roundRectSafe(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.font = b.kind === 'estop' ? 'bold 54px sans-serif' : '600 22px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(label, b.x + b.w * 0.5, b.y + b.h * 0.5);
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       });
 
       ctx.fillStyle = '#94a3b8'; ctx.font = '500 23px sans-serif';
-      const bleStr = state.bleConnected ? `BLE: ${state.bleDeviceName}` : 'BLE: Simulator Mode';
+      const srcStr = state.bridgeRole === 'client' && state.bridgeConnected
+        ? `Phone Bridge: Room ${state.bridgeRoomCode}`
+        : state.bleConnected ? `BLE: ${state.bleDeviceName}` : 'Source: Simulator Mode';
       const trStr = state.musicTracks.length ? `Music: ${state.musicTracks[state.musicIndex].name}` : 'Music: Ready';
-      ctx.fillText(`${WORLDS[state.worldIndex].name}  ·  Grade: ${state.trackGradePct.toFixed(1)}%  ·  ${bleStr}  ·  ${trStr}`, 52, 608);
+      ctx.fillText(`${WORLDS[state.worldIndex].name}  ·  Grade: ${state.trackGradePct.toFixed(1)}%  ·  ${srcStr}  ·  ${trStr}`, 52, 608);
       vrConsole.texture.needsUpdate = true;
       vrConsole.dirty = false;
     }
 
     initVRConsole();
 
-    // WebXR Controllers & Hand-Tracking Pinch
+    // WebXR Controller Rays & Hand-Tracking Pinch Gestures
     const xrRaycaster = new THREE.Raycaster(), xrPointers = [];
     const reticle = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     reticle.visible = false; runnerRig.add(reticle);
@@ -1843,8 +2552,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       const hits = xrRaycaster.intersectObject(vrConsole.mesh, false);
       if (!hits.length || !hits[0].uv) return null;
       const cx = hits[0].uv.x * VR_W, cy = (1 - hits[0].uv.y) * VR_H;
-      for (let i = 0; i < vrConsole.buttons.length; i++) {
-        const b = vrConsole.buttons[i];
+      const btns = activeVRButtons();
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
         if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) return { idx: i, point: hits[0].point };
       }
       return { idx: -1, point: hits[0].point };
@@ -1853,7 +2563,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     function triggerXRPointerClick(entry) {
       entry.ctrl.getWorldPosition(_v3); entry.ctrl.getWorldDirection(_v3b).negate();
       const res = hitTestVRConsole(_v3, _v3b);
-      if (res && res.idx >= 0) { vrConsole.buttons[res.idx].action(); vrConsole.dirty = true; }
+      const btns = activeVRButtons();
+      if (res && res.idx >= 0 && btns[res.idx]) { btns[res.idx].action(); vrConsole.dirty = true; }
     }
 
     function updateXRPointers() {
@@ -1889,6 +2600,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         $('btn-enter-vr').textContent = 'Exit VR';
         session.addEventListener('end', () => {
           state.xrSession = null; state.xrMode = null; state.passthrough = false;
+          state.vrKeypadOpen = false;
           vrConsole.group.visible = false; applyPassthroughVisibility(); $('btn-enter-vr').textContent = 'Enter VR';
         });
         audioEngine.init();
@@ -1901,27 +2613,45 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         .then(([vr, ar]) => { $('lbl-xr-support').textContent = vr ? (ar ? 'Quest VR + AR Ready' : 'WebXR VR Ready') : 'Desktop Preview'; });
     } else $('lbl-xr-support').textContent = 'Desktop Preview';
 
-    // UI Helpers & Event Bindings
-    function formatPace(kmh) { if (kmh < 0.5) return '--:--'; const mpk = 60 / kmh; return `${Math.floor(mpk)}:${String(Math.floor((mpk % 1) * 60)).padStart(2, '0')}`; }
-    function formatTime(sec) { const s = Math.floor(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`; }
-
+    // =========================================================================
+    // 10. SHARED CONTROL ACTIONS & UI BINDINGS
+    // =========================================================================
     function setTargetSpeed(kmh) {
       state.estopActive = false; $('estop-banner').classList.remove('visible');
       state.targetSpeedKmh = THREE.MathUtils.clamp(kmh, 0, 20);
       $('slider-speed').value = state.targetSpeedKmh; $('lbl-speed-slider').textContent = `${state.targetSpeedKmh.toFixed(1)} km/h`;
-      if (state.bleConnected) sendTreadmillSpeed(state.targetSpeedKmh);
+      if (state.bleConnected) sendBleSpeed(state.targetSpeedKmh);
+      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ speed: state.targetSpeedKmh });
       vrConsole.dirty = true;
     }
     const nudgeSpeed = (d) => setTargetSpeed(state.targetSpeedKmh + d);
 
     function setTargetIncline(pct, manual = true) {
-      if (manual && state.autoIncline) { state.autoIncline = false; $('btn-auto-incline').textContent = 'Auto-Incline: OFF'; $('btn-auto-incline').classList.remove('active'); }
+      if (manual && state.autoIncline) {
+        state.autoIncline = false;
+        $('btn-auto-incline').textContent = 'Auto-Incline: OFF';
+        $('btn-auto-incline').classList.remove('active');
+      }
       state.targetInclinePct = THREE.MathUtils.clamp(pct, 0, 15);
       $('slider-incline').value = state.targetInclinePct; $('lbl-incline-slider').textContent = `${state.targetInclinePct.toFixed(1)} %`;
-      if (state.bleConnected) sendTreadmillIncline(state.targetInclinePct);
+      if (state.bleConnected) sendBleIncline(state.targetInclinePct);
+      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ incline: state.targetInclinePct });
       vrConsole.dirty = true;
     }
     const nudgeIncline = (d) => setTargetIncline(state.targetInclinePct + d, true);
+
+    async function triggerEmergencyStop() {
+      state.estopActive = true; state.autoIncline = false;
+      state.targetSpeedKmh = 0; state.targetInclinePct = 0;
+      $('slider-speed').value = 0; $('slider-incline').value = 0;
+      $('lbl-speed-slider').textContent = '0.0 km/h'; $('lbl-incline-slider').textContent = '0.0 %';
+      $('btn-auto-incline').textContent = 'Auto-Incline: OFF'; $('btn-auto-incline').classList.remove('active');
+      $('estop-banner').classList.add('visible');
+      if (state.bleConnected) await sendBleStop();
+      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ estop: true });
+      showToast('EMERGENCY STOP: Speed 0.0 km/h · Incline 0.0%', 4000);
+      vrConsole.dirty = true;
+    }
 
     function toggleAutoIncline() {
       state.autoIncline = !state.autoIncline;
@@ -1929,9 +2659,19 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       $('btn-auto-incline').classList.toggle('active', state.autoIncline);
       vrConsole.dirty = true;
     }
-    function toggleDemoMode() { state.demoMode = !state.demoMode; if (state.demoMode) state.targetSpeedKmh = parseFloat($('slider-speed').value) || 7.5; updateBleUI(); }
-    function togglePassthrough() { state.passthrough = !state.passthrough; applyPassthroughVisibility(); }
 
+    function toggleDemoMode() {
+      state.demoMode = !state.demoMode;
+      if (state.demoMode) state.targetSpeedKmh = parseFloat($('slider-speed').value) || 7.5;
+      updateConnectionUI();
+    }
+
+    function togglePassthrough() {
+      state.passthrough = !state.passthrough;
+      applyPassthroughVisibility();
+    }
+
+    // Build 10-world switcher buttons
     const worldsGrid = $('worlds-grid');
     WORLDS.forEach((w, idx) => {
       const btn = document.createElement('button');
@@ -1941,11 +2681,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       worldsGrid.appendChild(btn);
     });
 
+    // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${btn.dataset.tab}`));
     }));
 
+    // Collapsible dock
     const dockWrapper = $('dock-wrapper'), dockHandle = $('dock-handle');
     function toggleDock() {
       const collapsed = dockWrapper.classList.toggle('collapsed');
@@ -1953,16 +2695,60 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       dockHandle.setAttribute('aria-expanded', String(!collapsed));
     }
     dockHandle.addEventListener('click', toggleDock);
-    window.addEventListener('keydown', (e) => { if (e.key === 'h' || e.key === 'H') toggleDock(); if (e.key === ' ') triggerEmergencyStop(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'h' || e.key === 'H') toggleDock();
+      if (e.key === ' ') triggerEmergencyStop();
+    });
 
-    $('btn-ble').addEventListener('click', connectDomyosBLE);
-    $('btn-ble-disconnect').addEventListener('click', disconnectBLE);
+    // Top bar actions
+    $('btn-host-bridge').addEventListener('click', () => {
+      $('modal-host').classList.add('open');
+      if (state.bridgeRole !== 'host') startPhoneBridgeHost();
+    });
+    $('btn-close-host').addEventListener('click', () => $('modal-host').classList.remove('open'));
+    $('btn-host-new-code').addEventListener('click', () => startPhoneBridgeHost());
+    $('btn-host-stop').addEventListener('click', () => { stopPhoneBridgeHost(); $('modal-host').classList.remove('open'); });
+    $('btn-host-ble').addEventListener('click', () => connectDomyosBLE());
+    $('host-sim-spd').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      $('host-sim-spd-lbl').textContent = `${v.toFixed(1)} km/h`;
+      if (!state.bleConnected) { state.targetSpeedKmh = v; streamTelemetryToVR(); }
+    });
+    $('host-sim-inc').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      $('host-sim-inc-lbl').textContent = `${v.toFixed(1)} %`;
+      if (!state.bleConnected) { state.targetInclinePct = v; streamTelemetryToVR(); }
+    });
+
+    $('btn-link-phone').addEventListener('click', () => {
+      $('modal-client').classList.add('open');
+      setTimeout(() => $('client-code-input').focus(), 60);
+    });
+    $('btn-close-client').addEventListener('click', () => $('modal-client').classList.remove('open'));
+    $('client-keypad').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-key]');
+      if (!b) return;
+      const inp = $('client-code-input');
+      const k = b.dataset.key;
+      if (k === 'clear') inp.value = '';
+      else if (k === 'del') inp.value = inp.value.slice(0, -1);
+      else if (inp.value.length < 4) inp.value += k;
+    });
+    $('btn-client-connect').addEventListener('click', () => connectVRToPhone($('client-code-input').value));
+    $('btn-client-disconnect').addEventListener('click', disconnectVRFromPhone);
+    $('client-code-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') connectVRToPhone(e.target.value);
+    });
+
     $('btn-demo').addEventListener('click', toggleDemoMode);
     $('btn-passthrough').addEventListener('click', togglePassthrough);
     $('btn-enter-vr').addEventListener('click', () => startXR(false));
     $('btn-estop').addEventListener('click', triggerEmergencyStop);
     $('btn-estop-clear').addEventListener('click', () => { state.estopActive = false; $('estop-banner').classList.remove('visible'); });
 
+    $('btn-ble-direct').addEventListener('click', () => connectDomyosBLE());
+    $('btn-ble-disconnect').addEventListener('click', () => { disconnectBLE(); disconnectVRFromPhone(); });
     $('slider-speed').addEventListener('input', (e) => setTargetSpeed(parseFloat(e.target.value)));
     $('slider-incline').addEventListener('input', (e) => setTargetIncline(parseFloat(e.target.value), true));
     $('btn-spd-down').addEventListener('click', () => nudgeSpeed(-0.5));
@@ -1989,9 +2775,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Main High-Framerate Loop (90Hz/120Hz WebXR + Software-WebGL Pacing)
+    // =========================================================================
+    // 11. MAIN HIGH-FRAMERATE LOOP (90Hz/120Hz WebXR + Software-WebGL Pacing)
+    // =========================================================================
     loadWorld(0);
-    updateBleUI();
+    updateConnectionUI();
     let prevTime = performance.now(), hudAccum = 0;
 
     function stepSimulation(now) {
@@ -2002,14 +2790,17 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
       if (!state.xrSession) { _euler.set(lookPitch, lookYaw, 0, 'YXZ'); camera.quaternion.setFromEuler(_euler); }
 
-      const desiredSpd = state.estopActive ? 0 : (state.demoMode || state.bleConnected ? state.targetSpeedKmh : 0);
-      state.currentSpeedKmh = THREE.MathUtils.damp(state.currentSpeedKmh, desiredSpd, 2.8, dt);
+      const activeInput = state.estopActive ? 0 : (
+        state.demoMode || state.bleConnected || (state.bridgeRole === 'client' && state.bridgeConnected) || state.bridgeRole === 'host'
+          ? state.targetSpeedKmh : 0
+      );
+      state.currentSpeedKmh = THREE.MathUtils.damp(state.currentSpeedKmh, activeInput, 2.8, dt);
       const spdMps = state.currentSpeedKmh / 3.6;
       state.worldZ += spdMps * dt;
 
       if (spdMps > 0.1) {
         state.elapsedS += dt;
-        if (!state.bleConnected) {
+        if (!state.bleConnected && !(state.bridgeRole === 'client' && state.bridgeConnected)) {
           state.distanceM += spdMps * dt;
           state.calories += (2.0 + state.currentSpeedKmh * 0.85 + state.currentInclinePct * 0.48) * WEIGHT_KG * (dt / 3600);
         }
@@ -2018,11 +2809,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       const w = WORLDS[state.worldIndex];
       const rawGrade = ((w.elevation(state.worldZ + 12) - w.elevation(state.worldZ)) / 12) * 100;
       state.trackGradePct = THREE.MathUtils.clamp(rawGrade, -5, 15);
+
       if (state.autoIncline && !state.estopActive) {
         const clamped = Math.round(THREE.MathUtils.clamp(rawGrade, 0, 15) * 2) / 2;
         state.targetInclinePct = clamped;
+
+        // Forward Auto-Incline directly via BLE (if connected directly)
         if (state.bleConnected && now - state.lastBleCmdMs > 1200 && Math.abs(clamped - state.lastBleTargetInc) >= 0.5) {
-          state.lastBleCmdMs = now; state.lastBleTargetInc = clamped; sendTreadmillIncline(clamped);
+          state.lastBleCmdMs = now; state.lastBleTargetInc = clamped;
+          sendBleIncline(clamped);
+        }
+        // Forward Auto-Incline via PeerJS Bridge to phone (when VR Headset Receiver is linked)
+        if (state.bridgeRole === 'client' && state.bridgeConnected && now - state.lastBridgeCmdMs > 1000 && Math.abs(clamped - state.lastBridgeTargetInc) >= 0.5) {
+          state.lastBridgeCmdMs = now; state.lastBridgeTargetInc = clamped;
+          sendCommandToPhone({ incline: clamped });
         }
       }
       state.currentInclinePct = THREE.MathUtils.damp(state.currentInclinePct, state.targetInclinePct, 2.2, dt);
@@ -2056,7 +2856,18 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         $('m-time').textContent = formatTime(state.elapsedS);
         $('m-cal').textContent = Math.round(state.calories);
         $('slope-status-text').textContent = `Track Grade: ${state.trackGradePct.toFixed(1)}%`;
-        if (state.autoIncline) { $('slider-incline').value = state.targetInclinePct; $('lbl-incline-slider').textContent = `${state.targetInclinePct.toFixed(1)} %`; }
+
+        if (state.bridgeRole === 'host') {
+          $('host-t-spd').textContent = state.targetSpeedKmh.toFixed(1);
+          $('host-t-inc').textContent = `${state.targetInclinePct.toFixed(1)}%`;
+          $('host-t-dist').textContent = (state.distanceM / 1000).toFixed(2);
+          $('host-t-time').textContent = formatTime(state.elapsedS);
+        }
+
+        if (state.autoIncline) {
+          $('slider-incline').value = state.targetInclinePct;
+          $('lbl-incline-slider').textContent = `${state.targetInclinePct.toFixed(1)} %`;
+        }
         if (vrConsole.group.visible) drawVRConsole();
       }
     }
