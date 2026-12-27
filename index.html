@@ -929,7 +929,25 @@
 
     const TEX = {
       grass: loadGitTex('terrain/grasslight-big.jpg', 24, 24, true, fallbackGrass),
-      detail: loadGitTex('terrain/backgrounddetailed6.jpg', 24, 24, true, fallbackDetail),
+     detail: makeCanvasTex(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#8b8378';
+        ctx.fillRect(0, 0, w, h);
+        const rng = mulberry32(1337);
+        for (let i = 0; i < 14000; i++) {
+          const v = 96 + Math.floor(rng() * 92);
+          const warm = Math.floor((rng() - 0.5) * 18);
+          ctx.fillStyle = `rgba(${v + warm},${v},${v - Math.floor(warm * 0.7)},0.32)`;
+          const s = 1 + rng() * 3.5;
+          ctx.fillRect(rng() * w, rng() * h, s, s * (0.7 + rng() * 0.6));
+        }
+        // Drobné kamínky a zrno štěrku
+        for (let i = 0; i < 900; i++) {
+          const x = rng() * w, y = rng() * h, r = 0.8 + rng() * 2.6;
+          const b = rng() > 0.5 ? 165 : 72;
+          ctx.fillStyle = `rgba(${b + 6},${b},${b - 6},0.48)`;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+      }, 24, 24, true),
       waterNorm: loadGitTex('waternormals.jpg', 28, 28, false, fallbackWaterNorm),
       brick: loadGitTex('brick_diffuse.jpg', 4, 4, true, fallbackBrick),
       brickBump: loadGitTex('brick_bump.jpg', 4, 4, false, fallbackBrickBump)
