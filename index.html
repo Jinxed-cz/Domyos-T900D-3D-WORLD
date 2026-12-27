@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>StrideVR — Meta Quest 3 Treadmill Worlds + Phone Bridge</title>
-  <meta name="description" content="WebXR Three.js VR running app for Meta Quest 3 with Decathlon Domyos T900D Web Bluetooth, PeerJS Wireless Mobile Bluetooth Bridge, 10 switchable 3D worlds, procedural spatial audio, and curved VR console." />
+  <title>StrideVR — Meta Quest 3 Treadmill Worlds + Universal Domyos Bridge</title>
+  <meta name="description" content="WebXR Three.js VR running app for Meta Quest 3 with universal Decathlon Domyos support (FTMS + Legacy 0xfff0), PeerJS Phone Bridge, terrain-adaptive pace & Level system, 10 worlds, and spatial audio." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -12,7 +12,7 @@
   <!-- PeerJS 1.5.4 via unpkg for Phone <-> Meta Quest 3 WebRTC Data Channel -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
-  <!-- Three.js 0.160.0 Import Map via unpkg (fixes bare 'three' imports inside addons like RoomEnvironment.js) -->
+  <!-- Three.js 0.160.0 Import Map via unpkg -->
   <script type="importmap">
     {
       "imports": {
@@ -102,7 +102,6 @@
       border-radius: 10px;
       pointer-events: auto;
     }
-
     .brand-title {
       font-family: var(--font-display);
       font-size: 22px;
@@ -112,7 +111,6 @@
       white-space: nowrap;
       color: #fff;
     }
-
     .sep { width: 1px; height: 18px; background: var(--border); }
     .world-readout { font-size: 12.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
     .world-readout strong { color: var(--text); font-weight: 600; }
@@ -172,24 +170,26 @@
       z-index: 19;
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
       padding: 6px 18px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       pointer-events: none;
     }
-    .metric { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    .metric { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+    .metric-label { font-size: 10.5px; color: var(--text-muted); margin-right: 2px; }
     .metric-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 600;
       color: #fff;
     }
-    .metric-unit { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+    .metric-val.target { color: #7dd3fc; }
+    .metric-unit { font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
 
-    /* Emergency Banner */
+    /* Emergency Stop Banner */
     #estop-banner {
       position: fixed;
       top: 108px;
@@ -209,7 +209,7 @@
     }
     #estop-banner.visible { display: flex; }
 
-    /* Modals for Phone Bridge Host & VR Headset Link Receiver */
+    /* Modals */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -223,7 +223,7 @@
     .modal-overlay.open { display: flex; }
 
     .modal-card {
-      width: min(500px, 100%);
+      width: min(520px, 100%);
       max-height: 92vh;
       overflow-y: auto;
       background: #0d131d;
@@ -233,82 +233,57 @@
       color: var(--text);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }
 
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .modal-title {
-      font-family: var(--font-display);
-      font-size: 26px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      margin: 0;
-      color: #fff;
-    }
-    .modal-sub {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      line-height: 1.45;
-      margin: 0;
-    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .modal-title { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: 0.03em; margin: 0; color: #fff; }
+    .modal-sub { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; margin: 0; }
 
     .room-code-box {
       background: #060a10;
       border: 1px solid rgba(14, 165, 233, 0.5);
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
       text-align: center;
     }
-    .room-code-label {
-      font-size: 12px;
-      color: #7dd3fc;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
+    .room-code-label { font-size: 12px; color: #7dd3fc; font-weight: 600; margin-bottom: 4px; }
     .room-code-digits {
       font-family: var(--font-mono);
-      font-size: 56px;
+      font-size: 54px;
       font-weight: 700;
       letter-spacing: 0.18em;
       color: #ffffff;
       line-height: 1.05;
       padding-left: 0.18em;
     }
-    .room-code-meta {
-      margin-top: 6px;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
+    .room-code-meta { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
 
-    .bridge-telemetry-row {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
+    .bridge-telemetry-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .bt-cell {
       background: rgba(20, 27, 38, 0.9);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px;
+      padding: 8px 6px;
       text-align: center;
     }
-    .bt-cell span {
-      display: block;
-      font-size: 10.5px;
-      color: var(--text-muted);
-    }
-    .bt-cell strong {
-      font-family: var(--font-mono);
-      font-size: 16px;
-      color: #fff;
-    }
+    .bt-cell span { display: block; font-size: 10px; color: var(--text-muted); }
+    .bt-cell strong { font-family: var(--font-mono); font-size: 15px; color: #fff; }
 
-    /* Numeric Keypad for VR Headset Receiver */
+    .level-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: rgba(14, 165, 233, 0.08);
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      border-radius: 10px;
+    }
+    .level-info { display: flex; flex-direction: column; gap: 2px; }
+    .level-info strong { font-family: var(--font-mono); font-size: 18px; color: #fff; }
+    .level-info span { font-size: 11px; color: var(--text-muted); }
+
     .code-input-display {
       width: 100%;
       background: #060a10;
@@ -325,11 +300,7 @@
     }
     .code-input-display:focus { border-color: var(--accent); }
 
-    .keypad-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
+    .keypad-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .key-btn {
       appearance: none;
       border: 1px solid var(--border);
@@ -338,21 +309,20 @@
       font-family: var(--font-mono);
       font-size: 22px;
       font-weight: 600;
-      padding: 14px 8px;
+      padding: 13px 8px;
       border-radius: 10px;
       cursor: pointer;
     }
     .key-btn:hover { background: var(--bg-elevated); border-color: var(--accent); }
-    .key-btn:active { transform: scale(0.98); }
     .key-btn.util { font-family: var(--font-body); font-size: 14px; color: var(--text-muted); }
 
     .status-line {
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text-muted);
-      background: rgba(20, 27, 38, 0.7);
+      background: rgba(20, 27, 38, 0.72);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 12px;
+      padding: 8px 11px;
       line-height: 1.4;
     }
     .status-line strong { color: #fff; }
@@ -363,7 +333,7 @@
       bottom: 14px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(980px, calc(100vw - 24px));
+      width: min(1000px, calc(100vw - 24px));
       z-index: 22;
       display: flex;
       flex-direction: column;
@@ -431,7 +401,7 @@
     .tab-btn:hover { color: #fff; }
     .tab-btn.active { background: var(--bg-elevated); color: #fff; }
 
-    .dock-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .dock-meta { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
@@ -454,7 +424,7 @@
     .world-btn .w-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .world-btn .w-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .control-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: center; }
+    .control-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
     .ctrl-group { display: flex; flex-direction: column; gap: 6px; }
     .ctrl-label-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); }
     .ctrl-label-row strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: #fff; font-weight: 600; }
@@ -471,21 +441,19 @@
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 18px;
-      height: 18px;
+      width: 18px; height: 18px;
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #0b0f16;
     }
     input[type="range"]::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
+      width: 18px; height: 18px;
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #0b0f16;
     }
 
-    .inline-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .inline-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .mini-btn {
       appearance: none;
       border: 1px solid var(--border);
@@ -501,7 +469,8 @@
     }
     .mini-btn:hover { background: var(--bg-elevated); }
     .mini-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #7dd3fc; }
-    .mini-btn.connected { background: var(--ok-soft); border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
+    .mini-btn.ok { background: var(--ok-soft); border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
+    .mini-btn.lvl { background: rgba(14, 165, 233, 0.22); border-color: rgba(56, 189, 248, 0.65); color: #e0f2fe; font-weight: 700; padding: 7px 12px; }
 
     #toast {
       position: fixed;
@@ -518,11 +487,11 @@
       pointer-events: none;
       transform: translateY(-6px);
       transition: opacity 180ms ease, transform 180ms ease;
-      max-width: 340px;
+      max-width: 360px;
     }
     #toast.show { opacity: 1; transform: translateY(0); }
 
-    @media (max-width: 1080px) {
+    @media (max-width: 1120px) {
       #metrics-strip { display: none; }
       .worlds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .control-grid { grid-template-columns: 1fr; }
@@ -538,7 +507,7 @@
   <div id="passthrough-backdrop"></div>
   <div id="xr-canvas-container"></div>
 
-  <!-- Top Navigation & Mode Controls -->
+  <!-- Top Bar -->
   <header id="top-bar">
     <div class="brand-bar">
       <div class="brand-title">StrideVR</div>
@@ -547,8 +516,8 @@
     </div>
 
     <div class="top-actions">
-      <button id="btn-host-bridge" class="btn bridge-host" title="Run this page on your Android phone or laptop Chrome to bridge Domyos T900D Bluetooth to Meta Quest 3">📱 Phone Bridge (Connect Treadmill)</button>
-      <button id="btn-link-phone" class="btn" title="Enter the 4-digit code shown on your phone to receive live treadmill telemetry">🥽 Link to Phone</button>
+      <button id="btn-host-bridge" class="btn bridge-host">📱 Phone Bridge (Connect Treadmill)</button>
+      <button id="btn-link-phone" class="btn">🥽 Link to Phone</button>
       <button id="btn-demo" class="btn active">Demo On</button>
       <button id="btn-passthrough" class="btn">Passthrough</button>
       <button id="btn-enter-vr" class="btn primary">Enter VR</button>
@@ -557,13 +526,14 @@
   </header>
 
   <!-- Live Telemetry Strip -->
-  <div id="metrics-strip" aria-label="Live Treadmill Metrics">
-    <div class="metric"><span class="metric-val" id="m-speed">0.0</span><span class="metric-unit">km/h</span></div>
-    <div class="metric"><span class="metric-val" id="m-incline">0.0</span><span class="metric-unit">%</span></div>
-    <div class="metric"><span class="metric-val" id="m-pace">--:--</span><span class="metric-unit">min/km</span></div>
+  <div id="metrics-strip" aria-label="Live Treadmill Telemetry">
+    <div class="metric"><span class="metric-label">Level</span><span class="metric-val target" id="m-level">1</span></div>
+    <div class="metric"><span class="metric-label">Slope</span><span class="metric-val" id="m-slope">0.0</span><span class="metric-unit">%</span></div>
+    <div class="metric"><span class="metric-label">Target</span><span class="metric-val target" id="m-target-spd">5.0</span><span class="metric-unit">km/h</span></div>
+    <div class="metric"><span class="metric-label">Belt</span><span class="metric-val" id="m-speed">0.0</span><span class="metric-unit">km/h</span></div>
+    <div class="metric"><span class="metric-label">Inc</span><span class="metric-val" id="m-incline">0.0</span><span class="metric-unit">%</span></div>
     <div class="metric"><span class="metric-val" id="m-dist">0.00</span><span class="metric-unit">km</span></div>
-    <div class="metric"><span class="metric-val" id="m-time">00:00</span><span class="metric-unit">time</span></div>
-    <div class="metric"><span class="metric-val" id="m-cal">0</span><span class="metric-unit">kcal</span></div>
+    <div class="metric"><span class="metric-val" id="m-time">00:00</span></div>
   </div>
 
   <!-- Emergency Stop Notice -->
@@ -572,7 +542,7 @@
     <button id="btn-estop-clear" class="mini-btn">Resume Ready</button>
   </div>
 
-  <!-- Transient Toast -->
+  <!-- Toast -->
   <div id="toast" role="status" aria-live="polite"></div>
 
   <!-- MODAL 1: PHONE BRIDGE MODE (HOST) -->
@@ -583,7 +553,7 @@
         <button id="btn-close-host" class="mini-btn">Close</button>
       </div>
       <p class="modal-sub">
-        Keep this screen open on your Android phone or laptop Chrome. Enter the 4-digit code inside your Meta Quest 3 browser using <strong>“🥽 Link to Phone”</strong>.
+        Supports all Decathlon Domyos models (<strong>T540, T900, Run100E, Run500, Intense Run</strong>) via FTMS (<code>0x1826</code>) or Legacy Hex Protocol (<code>0xfff0</code>).
       </p>
 
       <div class="room-code-box">
@@ -593,34 +563,44 @@
       </div>
 
       <div class="inline-row">
-        <button id="btn-host-ble" class="btn primary" style="flex:1; justify-content:center;">Connect Domyos T900D (Bluetooth)</button>
+        <button id="btn-host-ble" class="btn primary" style="flex:1; justify-content:center;">Connect Domyos Treadmill (BLE)</button>
         <button id="btn-host-new-code" class="mini-btn">New Code</button>
-        <button id="btn-host-stop" class="mini-btn">Stop Host</button>
+        <button id="btn-host-stop" class="mini-btn">Stop</button>
       </div>
 
       <div class="status-line" id="host-ble-status">
         Treadmill: <strong>Not connected (Simulated slider fallback active)</strong>
       </div>
 
+      <div class="level-box">
+        <div class="level-info">
+          <strong id="host-lvl-display">Level: 1</strong>
+          <span id="host-safety-note">Waiting for physical Start (speed &gt; 0)</span>
+        </div>
+        <div class="inline-row">
+          <button class="mini-btn lvl" id="host-lvl-down">− 1 Level</button>
+          <button class="mini-btn lvl" id="host-lvl-up">+ 1 Level</button>
+        </div>
+      </div>
+
       <div class="bridge-telemetry-row">
-        <div class="bt-cell"><span>Speed</span><strong id="host-t-spd">0.0</strong></div>
+        <div class="bt-cell"><span>Actual Belt</span><strong id="host-t-spd">0.0</strong></div>
+        <div class="bt-cell"><span>Target Spd</span><strong id="host-t-tspd">5.0</strong></div>
         <div class="bt-cell"><span>Incline</span><strong id="host-t-inc">0.0%</strong></div>
-        <div class="bt-cell"><span>Distance</span><strong id="host-t-dist">0.00</strong></div>
         <div class="bt-cell"><span>Time</span><strong id="host-t-time">00:00</strong></div>
       </div>
 
-      <!-- Simulated slider fallback so the bridge works immediately without physical treadmill -->
       <div class="ctrl-group">
         <div class="ctrl-label-row">
-          <span>Simulated Speed Fallback (km/h)</span>
-          <strong id="host-sim-spd-lbl">7.5 km/h</strong>
+          <span>Simulated Belt Speed Fallback (set &gt; 0 to simulate Start)</span>
+          <strong id="host-sim-spd-lbl">0.0 km/h</strong>
         </div>
-        <input id="host-sim-spd" type="range" min="0" max="20" step="0.1" value="7.5" />
+        <input id="host-sim-spd" type="range" min="0" max="20" step="0.1" value="0" />
       </div>
 
       <div class="ctrl-group">
         <div class="ctrl-label-row">
-          <span>Simulated Incline Fallback (0% – 15%)</span>
+          <span>Simulated Incline Fallback</span>
           <strong id="host-sim-inc-lbl">0.0 %</strong>
         </div>
         <input id="host-sim-inc" type="range" min="0" max="15" step="0.5" value="0" />
@@ -640,7 +620,7 @@
         <button id="btn-close-client" class="mini-btn">Close</button>
       </div>
       <p class="modal-sub">
-        Enter the <strong>4-digit code</strong> displayed on your phone/laptop Phone Bridge screen to stream live speed, incline, distance, and time into VR.
+        Enter the <strong>4-digit code</strong> shown on your Phone Bridge screen to stream belt telemetry and send throttled terrain speed/incline commands back to the treadmill.
       </p>
 
       <input id="client-code-input" class="code-input-display" type="text" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="4-digit room code" />
@@ -678,13 +658,13 @@
       <div class="dock-header">
         <div class="tabs" role="tablist">
           <button class="tab-btn active" data-tab="worlds" role="tab">Worlds (10)</button>
-          <button class="tab-btn" data-tab="treadmill" role="tab">Demo &amp; Treadmill</button>
+          <button class="tab-btn" data-tab="treadmill" role="tab">Level &amp; Terrain Control</button>
           <button class="tab-btn" data-tab="audio" role="tab">Audio &amp; Music</button>
         </div>
         <div class="dock-meta">
           <span id="ble-status-text">Source: Demo Simulator</span>
           <span>·</span>
-          <span id="slope-status-text">Track Grade: 0.0%</span>
+          <span id="hw-limit-text">Limits: 18 km/h · 15%</span>
         </div>
       </div>
 
@@ -693,48 +673,49 @@
         <div class="worlds-grid" id="worlds-grid"></div>
       </div>
 
-      <!-- Tab 2: Demo Simulator & Direct BLE -->
+      <!-- Tab 2: Smart Terrain-Adaptive Pace, Level (Stupeň), Safety & Direct BLE -->
       <div class="tab-pane" id="pane-treadmill">
         <div class="control-grid">
           <div class="ctrl-group">
             <div class="ctrl-label-row">
-              <span>Speed (Demo / Target)</span>
+              <span>Difficulty Level (Stupeň)</span>
+              <strong id="lbl-level-val">Level 1 (Base 5.0 km/h)</strong>
+            </div>
+            <div class="inline-row">
+              <button class="mini-btn lvl" id="btn-lvl-down">− 1 Level</button>
+              <button class="mini-btn lvl" id="btn-lvl-up">+ 1 Level</button>
+              <button class="mini-btn ok" id="btn-auto-terrain">Auto-Terrain: ON</button>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
+              Each <strong>+1 Level</strong> raises the whole terrain curve by <strong>+1.0 km/h</strong> and <strong>+0.5%</strong> base incline. Uphills increase incline &amp; ease speed; downhills increase speed.
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Demo Speed Simulator (when unlinked)</span>
               <strong id="lbl-speed-slider">7.5 km/h</strong>
             </div>
             <input id="slider-speed" type="range" min="0" max="20" step="0.1" value="7.5" />
-            <div class="inline-row">
-              <button class="mini-btn" id="btn-spd-down">− 0.5</button>
-              <button class="mini-btn" id="btn-spd-up">+ 0.5</button>
-              <button class="mini-btn" id="btn-spd-walk">Walk 4.5</button>
-              <button class="mini-btn" id="btn-spd-jog">Jog 9.0</button>
-            </div>
-          </div>
-
-          <div class="ctrl-group">
             <div class="ctrl-label-row">
-              <span>Incline (0% – 15%)</span>
+              <span>Manual Incline Override</span>
               <strong id="lbl-incline-slider">0.0 %</strong>
             </div>
             <input id="slider-incline" type="range" min="0" max="15" step="0.5" value="0" />
-            <div class="inline-row">
-              <button class="mini-btn" id="btn-inc-down">− 1%</button>
-              <button class="mini-btn" id="btn-inc-up">+ 1%</button>
-              <button class="mini-btn" id="btn-auto-incline">Auto-Incline: OFF</button>
-            </div>
           </div>
 
           <div class="ctrl-group">
             <div class="ctrl-label-row">
-              <span>Direct Bluetooth / Session</span>
+              <span>Treadmill Safety &amp; Protocol</span>
               <strong id="lbl-xr-support">Checking WebXR…</strong>
             </div>
+            <div style="font-size:11.5px;color:var(--text-muted);" id="lbl-safety-state">
+              Start detection: Demo active (physical BLE waits for belt speed &gt; 0)
+            </div>
             <div class="inline-row">
-              <button class="mini-btn" id="btn-ble-direct">Direct T900D BLE</button>
+              <button class="mini-btn" id="btn-ble-direct">Direct Domyos BLE</button>
               <button class="mini-btn" id="btn-reset-stats">Reset Metrics</button>
               <button class="mini-btn" id="btn-ble-disconnect">Disconnect</button>
-            </div>
-            <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
-              On Meta Quest 3, use <strong>Phone Bridge</strong> on your phone and <strong>Link to Phone</strong> in VR.
             </div>
           </div>
         </div>
@@ -784,10 +765,13 @@
 
   <script type="module">
     /**
-     * StrideVR — Meta Quest 3 WebXR Treadmill Worlds + PeerJS Wireless Mobile Bluetooth Bridge
-     * - Three.js 0.160.0 via unpkg.com + importmap (fixes RoomEnvironment addon resolution)
-     * - PeerJS 1.5.4 via unpkg.com for Phone (Host) <-> Quest 3 (Receiver) WebRTC telemetry & control
-     * - Web Bluetooth FTMS (0x1826) + Decathlon Domyos T900D (0xfff0 / 0xfff1 / 0xfff2)
+     * StrideVR — Meta Quest 3 WebXR Treadmill Running Application
+     * 1. True right-handed WebXR orientation (-Z forward, +Y up, +X right), ZERO negative scales
+     * 2. Exact 1:1 WebXR controller laser aiming + dynamic hit reticle + hand-tracking pinch
+     * 3. Universal Decathlon Domyos BLE driver (FTMS 0x1826 + Legacy 20-byte 0xfff0 w/ heartbeat)
+     * 4. Throttled BLE writes (1.5s min interval, >= 0.2 km/h or >= 0.5% delta) + manual Start detection
+     * 5. Smart Terrain-Adaptive Pace + Global Difficulty Level ("Stupeň": +1.0 km/h, +0.5% base incline)
+     * 6. PeerJS 1.5.4 Wireless Mobile Bluetooth Bridge (Host + Receiver + in-VR 4-digit keypad)
      */
     import * as THREE from 'three';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -800,9 +784,20 @@
     const RUNNER_EYE_Y = 1.62;
     const WEIGHT_KG = 72;
 
+    // Bluetooth throttling & terrain pace constants
+    const BLE_THROTTLE_MS = 1500;       // Max 1 command per 1.5s
+    const BLE_SPEED_EPS = 0.2;          // Min delta km/h before writing
+    const BLE_INCLINE_EPS = 0.5;        // Min delta % before writing
+    const BASE_LEVEL1_SPEED = 5.0;      // Level 1 flat base speed (km/h)
+    const LEVEL_SPEED_STEP = 1.0;       // +1 Level = +1.0 km/h across terrain curve
+    const LEVEL_INCLINE_STEP = 0.5;     // +1 Level = +0.5% base incline offset
+    const MIN_LEVEL = 1, MAX_LEVEL = 12;
+
+    // Pre-allocated math helpers (zero GC in render loop)
     const _v3 = new THREE.Vector3();
     const _v3b = new THREE.Vector3();
     const _v3c = new THREE.Vector3();
+    const _tempMat4 = new THREE.Matrix4();
     const _euler = new THREE.Euler();
 
     const isSoftwareGl = (() => {
@@ -820,26 +815,50 @@
     })();
 
     // =========================================================================
-    // 1. GLOBAL STATE
+    // 1. GLOBAL APPLICATION STATE
     // =========================================================================
     const state = {
       worldIndex: 0,
       worldZ: 0,
-      targetSpeedKmh: 7.5,
-      currentSpeedKmh: 0.0,
+
+      // Difficulty Level (Stupeň) & Terrain-Adaptive targets
+      level: 1,
+      autoTerrain: true,            // Adapts both target speed & incline to 3D slope
+      terrainSlopePct: 0.0,         // Raw look-ahead 3D track grade (%)
+      targetSpeedKmh: BASE_LEVEL1_SPEED,
       targetInclinePct: 0.0,
-      currentInclinePct: 0.0,
-      trackGradePct: 0.0,
-      autoIncline: false,
+
+      // Actual reported belt speed & smooth visual speed
+      actualBeltSpeedKmh: 0.0,      // Physical treadmill speed (or demo/sim speed)
+      visualSpeedKmh: 0.0,          // Damped speed used for 3D motion (anti-sickness)
+      actualInclinePct: 0.0,
+
+      // Physical safety start detection
+      beltStarted: false,           // True once physical treadmill reports speed > 0
+      beltZeroSinceMs: 0,
+
+      // Modes
       demoMode: true,
       estopActive: false,
       passthrough: false,
       xrSession: null,
       xrMode: null,
 
+      // Session telemetry
       distanceM: 0,
       elapsedS: 0,
       calories: 0,
+
+      // Hardware limits auto-detected from FTMS or Domyos model name
+      hwLimits: {
+        modelName: 'Domyos Default',
+        minSpeed: 1.0,
+        maxSpeed: 18.0,
+        minIncline: 0.0,
+        maxIncline: 15.0,
+        speedStep: 0.1,
+        inclineStep: 0.5,
+      },
 
       // Audio
       ambienceOn: true,
@@ -849,21 +868,24 @@
       musicIndex: 0,
       musicTracks: [],
 
-      // Direct BLE state (used on Android/Desktop Chrome or Phone Bridge Host)
+      // Direct BLE state
       bleConnected: false,
-      bleMode: 'none', // 'ftms' | 'domyos' | 'none'
+      bleMode: 'none',              // 'none' | 'ftms' | 'domyos'
       bleDeviceName: '',
-      lastBleCmdMs: 0,
-      lastBleTargetInc: -1,
+      lastBleSendMs: 0,
+      lastSentBleSpeed: -1,
+      lastSentBleIncline: -1,
 
-      // Wireless PeerJS Mobile Bridge state
-      bridgeRole: 'none',       // 'none' | 'host' | 'client'
-      bridgeConnected: false,   // true when DataConnection is open
+      // PeerJS Wireless Mobile Bridge state
+      bridgeRole: 'none',           // 'none' | 'host' | 'client'
+      bridgeConnected: false,
       bridgeRoomCode: '',
-      vrKeypadOpen: false,      // switches curved 3D console to in-VR 4-digit keypad
+      bridgeSourceType: 'sim',      // 'sim' | 'ftms' | 'domyos'
+      vrKeypadOpen: false,
       vrCodeBuffer: '',
       lastBridgeCmdMs: 0,
-      lastBridgeTargetInc: -1,
+      lastSentBridgeSpeed: -1,
+      lastSentBridgeIncline: -1,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -908,6 +930,51 @@
       }
     }
 
+    function inferDomyosLimitsFromName(name) {
+      const n = String(name || '').toLowerCase();
+      if (n.includes('intense')) return { modelName: name, minSpeed: 1.0, maxSpeed: 22.0, minIncline: 0, maxIncline: 15.0, speedStep: 0.1, inclineStep: 0.5 };
+      if (n.includes('t900'))    return { modelName: name, minSpeed: 1.0, maxSpeed: 18.0, minIncline: 0, maxIncline: 10.0, speedStep: 0.1, inclineStep: 0.5 };
+      if (n.includes('t540'))    return { modelName: name, minSpeed: 1.0, maxSpeed: 16.0, minIncline: 0, maxIncline: 10.0, speedStep: 0.1, inclineStep: 0.5 };
+      if (n.includes('run500'))  return { modelName: name, minSpeed: 1.0, maxSpeed: 16.0, minIncline: 0, maxIncline: 10.0, speedStep: 0.1, inclineStep: 0.5 };
+      if (n.includes('run100'))  return { modelName: name, minSpeed: 1.0, maxSpeed: 14.0, minIncline: 0, maxIncline: 10.0, speedStep: 0.1, inclineStep: 0.5 };
+      if (n.includes('t520'))    return { modelName: name, minSpeed: 1.0, maxSpeed: 13.0, minIncline: 0, maxIncline: 10.0, speedStep: 0.1, inclineStep: 0.5 };
+      return { modelName: name || 'Domyos Treadmill', minSpeed: 1.0, maxSpeed: 18.0, minIncline: 0, maxIncline: 15.0, speedStep: 0.1, inclineStep: 0.5 };
+    }
+
+    function clampSpeedHW(kmh) {
+      const clamped = THREE.MathUtils.clamp(kmh, 0, state.hwLimits.maxSpeed);
+      if (clamped > 0 && clamped < state.hwLimits.minSpeed) return state.hwLimits.minSpeed;
+      return Math.round(clamped * 10) / 10;
+    }
+
+    function clampInclineHW(pct) {
+      const clamped = THREE.MathUtils.clamp(pct, state.hwLimits.minIncline, state.hwLimits.maxIncline);
+      return Math.round(clamped * 2) / 2;
+    }
+
+    // Compute Terrain-Adaptive Target Speed & Incline from Level (Stupeň) + 3D slope
+    function computeTerrainTargets(slopePct) {
+      const levelBaseSpeed = BASE_LEVEL1_SPEED + (state.level - 1) * LEVEL_SPEED_STEP;
+      const levelBaseIncline = (state.level - 1) * LEVEL_INCLINE_STEP;
+
+      let speedMod = 0;
+      let incTarget = levelBaseIncline;
+      if (slopePct > 0.3) {
+        // Uphill: incline rises naturally, speed slightly eases for realistic effort
+        incTarget += slopePct * 1.0;
+        speedMod = -Math.min(1.6, slopePct * 0.16);
+      } else if (slopePct < -0.3) {
+        // Downhill: drop incline toward flat, gently increase pace
+        incTarget = Math.max(0, levelBaseIncline + slopePct * 0.5);
+        speedMod = Math.min(1.2, Math.abs(slopePct) * 0.12);
+      }
+
+      return {
+        speed: clampSpeedHW(levelBaseSpeed + speedMod),
+        incline: clampInclineHW(incTarget),
+      };
+    }
+
     // =========================================================================
     // 2. PROCEDURAL PBR TEXTURES & THREE.JS GITHUB CORS TEXTURES
     // =========================================================================
@@ -928,15 +995,13 @@
     };
 
     function makeCanvas(w, h) {
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
       return { c, ctx: c.getContext('2d') };
     }
 
     function finalizeTex(canvas, isColor = true, repeatX = 1, repeatY = 1) {
       const t = new THREE.CanvasTexture(canvas);
-      t.wrapS = THREE.RepeatWrapping;
-      t.wrapT = THREE.RepeatWrapping;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(repeatX, repeatY);
       t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -970,97 +1035,63 @@
       {
         const { c, ctx } = makeCanvas(64, 64);
         const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-        g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
         sharedTextures.particleSoft = new THREE.CanvasTexture(c);
       }
       {
         const { c, ctx } = makeCanvas(64, 64);
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(32, 6);
-        ctx.bezierCurveTo(54, 18, 56, 44, 32, 58);
-        ctx.bezierCurveTo(8, 44, 10, 18, 32, 6);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(32, 10); ctx.lineTo(32, 56); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(32, 6);
+        ctx.bezierCurveTo(54, 18, 56, 44, 32, 58); ctx.bezierCurveTo(8, 44, 10, 18, 32, 6); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(32, 10); ctx.lineTo(32, 56); ctx.stroke();
         sharedTextures.leafTex = new THREE.CanvasTexture(c);
       }
       {
         const { c, ctx } = makeCanvas(256, 256);
         const img = ctx.createImageData(256, 256);
-        for (let y = 0; y < 256; y++) {
-          for (let x = 0; x < 256; x++) {
-            const u = x / 256 * Math.PI * 2, v = y / 256 * Math.PI * 2;
-            const h = 0.5 + 0.2 * Math.sin(u * 4 + v * 2) + 0.16 * Math.cos(u * 7 - v * 5) + 0.12 * Math.sin(u * 11 + v * 9);
-            const g = Math.max(0, Math.min(255, Math.floor(h * 255)));
-            const p = (y * 256 + x) * 4;
-            img.data[p] = g; img.data[p + 1] = g; img.data[p + 2] = g; img.data[p + 3] = 255;
-          }
+        for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+          const u = x / 256 * Math.PI * 2, v = y / 256 * Math.PI * 2;
+          const h = 0.5 + 0.2 * Math.sin(u * 4 + v * 2) + 0.16 * Math.cos(u * 7 - v * 5) + 0.12 * Math.sin(u * 11 + v * 9);
+          const g = Math.max(0, Math.min(255, Math.floor(h * 255))), p = (y * 256 + x) * 4;
+          img.data[p] = g; img.data[p + 1] = g; img.data[p + 2] = g; img.data[p + 3] = 255;
         }
         ctx.putImageData(img, 0, 0);
         sharedTextures.waterNormals = generateNormalFromHeight(c, 3.2);
         sharedTextures.waterNormals.repeat.set(6, 12);
-
-        texLoader.load(
-          GH_TEX_BASE + 'waternormals.jpg',
-          (tex) => {
-            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(6, 14);
-            tex.colorSpace = THREE.NoColorSpace;
-            sharedTextures.waterNormals = tex;
-            if (activeOceanMat) { activeOceanMat.normalMap = tex; activeOceanMat.needsUpdate = true; }
-          },
-          undefined,
-          () => {}
-        );
+        texLoader.load(GH_TEX_BASE + 'waternormals.jpg', (tex) => {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 14); tex.colorSpace = THREE.NoColorSpace;
+          sharedTextures.waterNormals = tex;
+          if (activeOceanMat) { activeOceanMat.normalMap = tex; activeOceanMat.needsUpdate = true; }
+        }, undefined, () => {});
       }
       {
-        const { c, ctx } = makeCanvas(512, 512);
-        const { c: hc, ctx: hctx } = makeCanvas(512, 512);
+        const { c, ctx } = makeCanvas(512, 512), { c: hc, ctx: hctx } = makeCanvas(512, 512);
         ctx.fillStyle = '#8b623d'; ctx.fillRect(0, 0, 512, 512);
         hctx.fillStyle = '#808080'; hctx.fillRect(0, 0, 512, 512);
-        const planks = 8, ph = 512 / planks;
-        for (let i = 0; i < planks; i++) {
-          const shade = 0.85 + Math.random() * 0.28;
-          ctx.fillStyle = `rgb(${Math.round(156 * shade)},${Math.round(115 * shade)},${Math.round(74 * shade)})`;
+        const ph = 512 / 8;
+        for (let i = 0; i < 8; i++) {
+          const s = 0.85 + Math.random() * 0.28;
+          ctx.fillStyle = `rgb(${Math.round(156 * s)},${Math.round(115 * s)},${Math.round(74 * s)})`;
           ctx.fillRect(0, i * ph + 2, 512, ph - 4);
           hctx.fillStyle = '#c8c8c8'; hctx.fillRect(0, i * ph + 3, 512, ph - 6);
           hctx.fillStyle = '#202020'; hctx.fillRect(0, i * ph, 512, 3);
-          for (let g = 0; g < 14; g++) {
-            ctx.strokeStyle = `rgba(62,38,18,${0.08 + Math.random() * 0.14})`;
-            const gy = i * ph + 6 + Math.random() * (ph - 12);
-            ctx.beginPath(); ctx.moveTo(0, gy);
-            ctx.bezierCurveTo(170, gy + (Math.random() - 0.5) * 6, 340, gy + (Math.random() - 0.5) * 6, 512, gy);
-            ctx.stroke();
-          }
-          ctx.fillStyle = '#3b2b1e';
-          for (const nx of [28, 484]) {
-            ctx.beginPath(); ctx.arc(nx, i * ph + 14, 3, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(nx, i * ph + ph - 14, 3, 0, Math.PI * 2); ctx.fill();
-          }
         }
         sharedTextures.woodMap = { map: finalizeTex(c, true, 1, 24), normalMap: generateNormalFromHeight(hc, 2.5) };
         sharedTextures.woodMap.normalMap.repeat.set(1, 24);
       }
       {
-        const { c, ctx } = makeCanvas(512, 512);
-        const { c: hc, ctx: hctx } = makeCanvas(512, 512);
+        const { c, ctx } = makeCanvas(512, 512), { c: hc, ctx: hctx } = makeCanvas(512, 512);
         ctx.fillStyle = '#5a564f'; ctx.fillRect(0, 0, 512, 512);
         hctx.fillStyle = '#303030'; hctx.fillRect(0, 0, 512, 512);
-        const rows = 10, cols = 8, rh = 512 / rows, cw = 512 / cols;
-        for (let r = 0; r < rows; r++) {
-          const offset = (r % 2) * (cw * 0.5);
-          for (let col = -1; col <= cols; col++) {
-            const x = col * cw + offset, y = r * rh;
-            const v = 115 + Math.floor(Math.random() * 48);
-            const warm = Math.floor((Math.random() - 0.4) * 20);
-            ctx.fillStyle = `rgb(${v + warm},${v + Math.floor(warm * 0.5)},${v - Math.floor(warm * 0.4)})`;
+        const rh = 512 / 10, cw = 512 / 8;
+        for (let r = 0; r < 10; r++) {
+          const off = (r % 2) * (cw * 0.5);
+          for (let col = -1; col <= 8; col++) {
+            const x = col * cw + off, y = r * rh, v = 115 + Math.floor(Math.random() * 48);
+            ctx.fillStyle = `rgb(${v + 4},${v + 2},${v - 2})`;
             roundRectSafe(ctx, x + 3, y + 3, cw - 6, rh - 6, 8); ctx.fill();
-            hctx.fillStyle = `rgb(${180 + Math.floor(Math.random() * 50)},${180 + Math.floor(Math.random() * 50)},180)`;
-            roundRectSafe(hctx, x + 4, y + 4, cw - 8, rh - 8, 8); hctx.fill();
+            hctx.fillStyle = 'rgb(200,200,200)';
+            roundRectSafe(ctx, x + 4, y + 4, cw - 8, rh - 8, 8); hctx.fill();
           }
         }
         sharedTextures.cobbleMap = { map: finalizeTex(c, true, 1, 24), normalMap: generateNormalFromHeight(hc, 3.0) };
@@ -1069,10 +1100,9 @@
       {
         const { c, ctx } = makeCanvas(512, 512);
         ctx.fillStyle = '#252932'; ctx.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 6500; i++) {
+        for (let i = 0; i < 6000; i++) {
           const v = 28 + Math.floor(Math.random() * 34);
-          ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
-          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+          ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`; ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
         }
         ctx.fillStyle = 'rgba(226,232,240,0.85)'; ctx.fillRect(18, 0, 8, 512); ctx.fillRect(486, 0, 8, 512);
         ctx.fillStyle = '#fbbf24'; for (let y = 0; y < 512; y += 128) ctx.fillRect(251, y + 20, 10, 74);
@@ -1081,34 +1111,21 @@
       {
         const { c, ctx } = makeCanvas(512, 512);
         ctx.fillStyle = '#8b6f4e'; ctx.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 5500; i++) {
+        for (let i = 0; i < 5200; i++) {
           const s = 0.72 + Math.random() * 0.52;
           ctx.fillStyle = `rgb(${Math.round(138 * s)},${Math.round(112 * s)},${Math.round(80 * s)})`;
           ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
         }
-        const grd = ctx.createLinearGradient(0, 0, 512, 0);
-        grd.addColorStop(0, 'rgba(60,40,20,0.28)');
-        grd.addColorStop(0.25, 'rgba(220,190,150,0.1)');
-        grd.addColorStop(0.5, 'rgba(60,40,20,0.08)');
-        grd.addColorStop(0.75, 'rgba(220,190,150,0.1)');
-        grd.addColorStop(1, 'rgba(60,40,20,0.28)');
-        ctx.fillStyle = grd; ctx.fillRect(0, 0, 512, 512);
         sharedTextures.dirtMap = { map: finalizeTex(c, true, 1, 18) };
       }
       {
         const { c, ctx } = makeCanvas(256, 512);
         ctx.fillStyle = '#090e1a'; ctx.fillRect(0, 0, 256, 512);
-        const cols = 8, rows = 28, cw = 256 / cols, rh = 512 / rows;
-        for (let r = 0; r < rows; r++) {
-          for (let col = 0; col < cols; col++) {
-            if (Math.random() > 0.38) {
-              const warmth = Math.random();
-              ctx.fillStyle = warmth > 0.65 ? '#ffd6a1' : warmth > 0.3 ? '#93c5fd' : '#f8fafc';
-            } else {
-              ctx.fillStyle = '#132036';
-            }
-            ctx.fillRect(col * cw + 4, r * rh + 3, cw - 8, rh - 6);
-          }
+        const cw = 256 / 8, rh = 512 / 28;
+        for (let r = 0; r < 28; r++) for (let col = 0; col < 8; col++) {
+          const lit = Math.random() > 0.38;
+          ctx.fillStyle = lit ? (Math.random() > 0.65 ? '#ffd6a1' : Math.random() > 0.3 ? '#93c5fd' : '#f8fafc') : '#132036';
+          ctx.fillRect(col * cw + 4, r * rh + 3, cw - 8, rh - 6);
         }
         sharedTextures.skyscrapersEmissive = finalizeTex(c, true, 1, 1);
       }
@@ -1122,25 +1139,23 @@
         ctx.fillStyle = '#00f5ff'; ctx.fillRect(252, 0, 8, 512);
         sharedTextures.cyberGrid = finalizeTex(c, true, 1, 18);
       }
-      const adDefs = [
-        { bg: '#160428', fg: '#00f5ff', title: 'NEO TOKYO', sub: 'SECTOR 09 · 2099' },
-        { bg: '#220319', fg: '#ff3b9a', title: 'HYPER RUN', sub: 'VELOCITY BOOST' },
+      const ads = [
+        { bg: '#160428', fg: '#00f5ff', title: 'NEO TOKYO', sub: 'SECTOR 09' },
+        { bg: '#220319', fg: '#ff3b9a', title: 'HYPER RUN', sub: 'LEVEL BOOST' },
         { bg: '#041d29', fg: '#38bdf8', title: 'SYNTHWAVE', sub: 'NIGHT AVENUE' },
       ];
-      sharedTextures.holoAds = adDefs.map((d) => {
+      sharedTextures.holoAds = ads.map((d) => {
         const { c, ctx } = makeCanvas(512, 256);
         ctx.fillStyle = d.bg; ctx.fillRect(0, 0, 512, 256);
         ctx.strokeStyle = d.fg; ctx.lineWidth = 8; ctx.strokeRect(10, 10, 492, 236);
-        ctx.fillStyle = d.fg; ctx.font = 'bold 74px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(d.title, 256, 126);
-        ctx.fillStyle = '#f8fafc'; ctx.font = '600 30px monospace';
-        ctx.fillText(d.sub, 256, 190);
+        ctx.fillStyle = d.fg; ctx.font = 'bold 74px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(d.title, 256, 126);
+        ctx.fillStyle = '#f8fafc'; ctx.font = '600 30px monospace'; ctx.fillText(d.sub, 256, 190);
         return finalizeTex(c, true, 1, 1);
       });
     }
 
     // =========================================================================
-    // 3. RENDERER, SCENE, CAMERA & LIGHTING
+    // 3. RENDERER, SCENE, RIG & LIGHTING (Strict +X right, +Y up, -Z forward)
     // =========================================================================
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -1163,12 +1178,15 @@
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const runnerRig = new THREE.Group();
-    scene.add(runnerRig);
+    // Positive-scale identity rig — ZERO negative scales anywhere in scene/camera hierarchy
+    const playerRig = new THREE.Group();
+    playerRig.scale.set(1, 1, 1);
+    scene.add(playerRig);
 
     const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 620);
     camera.position.set(0, RUNNER_EYE_Y, 0);
-    runnerRig.add(camera);
+    camera.scale.set(1, 1, 1);
+    playerRig.add(camera);
 
     let lookYaw = 0, lookPitch = -0.04, isDragging = false, lastPx = 0, lastPy = 0;
     renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1185,18 +1203,15 @@
 
     const hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x3b4d36, 0.85);
     scene.add(hemiLight);
-
     const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.1);
     keyLight.position.set(40, 65, -35);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 10; keyLight.shadow.camera.far = 180;
-    const shD = 45;
-    keyLight.shadow.camera.left = -shD; keyLight.shadow.camera.right = shD;
-    keyLight.shadow.camera.top = shD; keyLight.shadow.camera.bottom = -shD;
+    keyLight.shadow.camera.left = -45; keyLight.shadow.camera.right = 45;
+    keyLight.shadow.camera.top = 45; keyLight.shadow.camera.bottom = -45;
     keyLight.shadow.bias = -0.0005; keyLight.shadow.normalBias = 0.03;
     scene.add(keyLight);
-
     const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.55);
     rimLight.position.set(-30, 22, 40);
     scene.add(rimLight);
@@ -1217,66 +1232,40 @@
     };
 
     const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: skyUniforms,
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
-        uniform float uTime;
-        uniform vec3 uZenith, uMid, uHorizon, uSunColor, uSunDir;
-        uniform float uMode;
-        varying vec3 vDir;
-
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-        }
-
-        void main() {
-          vec3 d = normalize(vDir);
-          float h = clamp(d.y, -0.2, 1.0);
+        uniform float uTime; uniform vec3 uZenith, uMid, uHorizon, uSunColor, uSunDir; uniform float uMode; varying vec3 vDir;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float noise(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y); }
+        void main(){
+          vec3 d = normalize(vDir); float h = clamp(d.y, -0.2, 1.0);
           vec3 col = mix(uHorizon, uMid, smoothstep(-0.08, 0.32, h));
           col = mix(col, uZenith, smoothstep(0.22, 0.92, h));
-
           float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
-          if (uMode < 1.5 || uMode > 4.5) {
-            col += uSunColor * pow(sunAmt, 14.0) * 0.48;
-            col += uSunColor * smoothstep(0.9965, 0.9992, sunAmt) * 1.9;
-          }
-          if ((uMode < 0.5 || uMode > 4.5) && d.y > 0.02) {
+          if(uMode < 1.5 || uMode > 4.5){ col += uSunColor * pow(sunAmt, 14.0) * 0.48 + uSunColor * smoothstep(0.9965, 0.9992, sunAmt) * 1.9; }
+          if((uMode < 0.5 || uMode > 4.5) && d.y > 0.02){
             vec2 cuv = d.xz / (d.y + 0.16) * 2.2 + vec2(uTime * 0.014, uTime * 0.006);
-            float cn = noise(cuv) * 0.6 + noise(cuv * 2.3 + 4.1) * 0.4;
-            col = mix(col, vec3(1.0, 0.99, 0.97), smoothstep(0.46, 0.78, cn) * smoothstep(0.02, 0.2, d.y) * (uMode > 4.5 ? 0.55 : 0.38));
+            col = mix(col, vec3(1.0,0.99,0.97), smoothstep(0.46,0.78,noise(cuv)*0.6+noise(cuv*2.3+4.1)*0.4)*smoothstep(0.02,0.2,d.y)*(uMode>4.5?0.55:0.38));
           }
-          if (uMode > 1.5 && uMode < 2.5) {
-            if (d.y > 0.04) {
-              float wave = sin(d.x * 5.2 + uTime * 0.35 + noise(d.xz * 2.0) * 2.5);
-              float band = exp(-pow((d.y - 0.34 - wave * 0.09) * 8.0, 2.0));
-              float shimmer = 0.55 + 0.45 * sin(d.x * 16.0 - uTime * 0.9 + d.z * 7.0);
-              col += mix(vec3(0.08, 0.96, 0.62), vec3(0.48, 0.25, 0.95), smoothstep(0.28, 0.52, d.y)) * band * shimmer * 1.25;
+          if(uMode > 1.5 && uMode < 2.5){
+            if(d.y > 0.04){
+              float wave = sin(d.x*5.2+uTime*0.35+noise(d.xz*2.0)*2.5);
+              float band = exp(-pow((d.y-0.34-wave*0.09)*8.0, 2.0));
+              col += mix(vec3(0.08,0.96,0.62), vec3(0.48,0.25,0.95), smoothstep(0.28,0.52,d.y)) * band * (0.55+0.45*sin(d.x*16.0-uTime*0.9+d.z*7.0)) * 1.25;
             }
-            col += vec3(0.9, 0.95, 1.0) * pow(hash(floor(d.xz * 240.0 + d.y * 190.0)), 22.0) * smoothstep(0.08, 0.45, d.y) * 1.1;
+            col += vec3(0.9,0.95,1.0)*pow(hash(floor(d.xz*240.0+d.y*190.0)),22.0)*smoothstep(0.08,0.45,d.y)*1.1;
           }
-          if (uMode > 2.5 && uMode < 3.5) {
-            float stripe = step(0.18, fract(d.y * 28.0 - 0.1));
-            vec3 synthSun = mix(vec3(1.0, 0.12, 0.55), vec3(1.0, 0.78, 0.12), smoothstep(-0.02, 0.22, d.y));
-            col = mix(col, synthSun * stripe, smoothstep(0.965, 0.995, sunAmt) * step(-0.03, d.y) * 0.95);
-            col += vec3(1.0, 0.08, 0.55) * pow(sunAmt, 8.0) * 0.42;
-            col += vec3(0.75, 0.9, 1.0) * pow(hash(floor(d.xz * 220.0 + d.y * 160.0)), 24.0) * smoothstep(0.15, 0.55, d.y);
+          if(uMode > 2.5 && uMode < 3.5){
+            vec3 ss = mix(vec3(1.0,0.12,0.55), vec3(1.0,0.78,0.12), smoothstep(-0.02,0.22,d.y));
+            col = mix(col, ss * step(0.18, fract(d.y*28.0-0.1)), smoothstep(0.965,0.995,sunAmt)*step(-0.03,d.y)*0.95);
+            col += vec3(1.0,0.08,0.55)*pow(sunAmt,8.0)*0.42;
+            col += vec3(0.75,0.9,1.0)*pow(hash(floor(d.xz*220.0+d.y*160.0)),24.0)*smoothstep(0.15,0.55,d.y);
           }
-          if (uMode > 3.5 && uMode < 4.5) {
-            vec2 nuv = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0)));
-            col += mix(vec3(0.05, 0.14, 0.38), vec3(0.55, 0.12, 0.58), noise(nuv * 3.0 + 1.2)) * smoothstep(0.32, 0.85, noise(nuv * 6.5 - 2.3)) * 0.95;
-            col += vec3(0.92, 0.96, 1.0) * pow(hash(floor(nuv * 140.0)), 28.0) * 2.2;
+          if(uMode > 3.5 && uMode < 4.5){
+            vec2 nuv = vec2(atan(d.z,d.x), asin(clamp(d.y,-1.0,1.0)));
+            col += mix(vec3(0.05,0.14,0.38), vec3(0.55,0.12,0.58), noise(nuv*3.0+1.2))*smoothstep(0.32,0.85,noise(nuv*6.5-2.3))*0.95;
+            col += vec3(0.92,0.96,1.0)*pow(hash(floor(nuv*140.0)),28.0)*2.2;
           }
           gl_FragColor = vec4(col, 1.0);
         }
@@ -1286,31 +1275,18 @@
     scene.add(skyMesh);
 
     // =========================================================================
-    // 5. COMPOSITE PROCEDURAL PROPS & 10 MODULAR 3D WORLDS
+    // 5. COMPOSITE PROPS & 10 DISTINCT 3D WORLDS
     // =========================================================================
     function createPalmTreeGroup() {
       const g = new THREE.Group();
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.45, 2.2, 0.15),
-        new THREE.Vector3(0.95, 4.4, 0), new THREE.Vector3(1.1, 6.2, -0.15),
-      ]);
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0), new THREE.Vector3(0.45,2.2,0.15), new THREE.Vector3(0.95,4.4,0), new THREE.Vector3(1.1,6.2,-0.15)]);
       g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.24, 7, false), new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.9 })));
       const frondMat = new THREE.MeshStandardMaterial({ color: 0x2f8d46, roughness: 0.72, side: THREE.DoubleSide });
-      const crown = new THREE.Group();
-      crown.position.copy(curve.getPoint(1));
-      const fGeo = new THREE.ConeGeometry(0.65, 3.6, 4);
-      fGeo.scale(1, 1, 0.14); fGeo.rotateX(Math.PI * 0.5); fGeo.translate(0, 0, 1.8);
-      for (let i = 0; i < 7; i++) {
-        const fm = new THREE.Mesh(fGeo, frondMat);
-        fm.rotation.y = (i / 7) * Math.PI * 2;
-        fm.rotation.x = 0.28 + (i % 2) * 0.16;
-        crown.add(fm);
-      }
-      g.add(crown);
-      g.userData.swayCrown = crown;
-      return g;
+      const crown = new THREE.Group(); crown.position.copy(curve.getPoint(1));
+      const fGeo = new THREE.ConeGeometry(0.65, 3.6, 4); fGeo.scale(1, 1, 0.14); fGeo.rotateX(Math.PI * 0.5); fGeo.translate(0, 0, 1.8);
+      for (let i = 0; i < 7; i++) { const fm = new THREE.Mesh(fGeo, frondMat); fm.rotation.y = (i / 7) * Math.PI * 2; fm.rotation.x = 0.28 + (i % 2) * 0.16; crown.add(fm); }
+      g.add(crown); g.userData.swayCrown = crown; return g;
     }
-
     function createPineTreeGroup(snowy = false) {
       const g = new THREE.Group();
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 }));
@@ -1318,37 +1294,28 @@
       const fm = new THREE.MeshStandardMaterial({ color: snowy ? 0x26483e : 0x1e5631, roughness: 0.85, flatShading: true });
       const sm = new THREE.MeshStandardMaterial({ color: 0xeef6ff, roughness: 0.65, flatShading: true });
       [[2.35, 3.1, 3.2], [1.85, 2.8, 5.1], [1.25, 2.4, 6.7]].forEach(([r, h, y]) => {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), fm);
-        cone.position.y = y; g.add(cone);
-        if (snowy) {
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.86, h * 0.48, 7), sm);
-          cap.position.y = y + h * 0.29; g.add(cap);
-        }
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), fm); cone.position.y = y; g.add(cone);
+        if (snowy) { const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.86, h * 0.48, 7), sm); cap.position.y = y + h * 0.29; g.add(cap); }
       });
       return g;
     }
-
     function createAutumnTreeGroup(hex) {
       const g = new THREE.Group();
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 3.8, 7), new THREE.MeshStandardMaterial({ color: 0x4e3629, roughness: 0.95 }));
       trunk.position.y = 1.9; g.add(trunk);
       const cm = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.82, flatShading: true });
       [[0, 4.9, 0, 1.9], [-1.1, 4.1, 0.6, 1.35], [1.05, 4.2, -0.5, 1.4], [0.2, 6.0, 0.4, 1.25]].forEach(([x, y, z, r]) => {
-        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), cm);
-        puff.position.set(x, y, z); puff.scale.y = 0.86; g.add(puff);
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), cm); puff.position.set(x, y, z); puff.scale.y = 0.86; g.add(puff);
       });
       return g;
     }
-
     function createCactusGroup() {
-      const g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: 0x4b7447, roughness: 0.82 });
+      const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x4b7447, roughness: 0.82 });
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 3.8, 5, 8), mat); m.position.y = 2.2; g.add(m);
       const a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.3, 4, 7), mat); a1.position.set(0.62, 2.7, 0); a1.rotation.z = -0.35; g.add(a1);
       const a2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.0, 4, 7), mat); a2.position.set(-0.56, 2.15, 0.08); a2.rotation.z = 0.4; g.add(a2);
       return g;
     }
-
     function createCottageGroup() {
       const g = new THREE.Group();
       const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.7, 5.2), new THREE.MeshStandardMaterial({ color: 0x7b7871, roughness: 0.92 })); base.position.y = 0.35; g.add(base);
@@ -1360,33 +1327,27 @@
       const door = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.85, 0.16), new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.85 })); door.position.set(0, 1.5, 2.42); g.add(door);
       return g;
     }
-
     function createWindmillGroup() {
       const g = new THREE.Group();
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.0, 9.5, 8), new THREE.MeshStandardMaterial({ color: 0xe6dcc9, roughness: 0.88 })); tower.position.y = 4.75; g.add(tower);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x6d3b2b, roughness: 0.78 })); cap.position.y = 10.4; g.add(cap);
       const rotor = new THREE.Group(); rotor.position.set(0, 8.8, 1.3);
-      const bm = new THREE.MeshStandardMaterial({ color: 0xf4e8d1, roughness: 0.75 });
-      const sm = new THREE.MeshStandardMaterial({ color: 0x4b3321, roughness: 0.88 });
+      const bm = new THREE.MeshStandardMaterial({ color: 0xf4e8d1, roughness: 0.75 }), sm = new THREE.MeshStandardMaterial({ color: 0x4b3321, roughness: 0.88 });
       for (let i = 0; i < 4; i++) {
         const arm = new THREE.Group(); arm.rotation.z = (i * Math.PI) / 2;
         const spar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 5.2, 0.18), sm); spar.position.y = 2.6; arm.add(spar);
         const sail = new THREE.Mesh(new THREE.BoxGeometry(1.05, 4.1, 0.08), bm); sail.position.set(0.55, 3.0, 0.06); arm.add(sail);
         rotor.add(arm);
       }
-      g.add(rotor); g.userData.rotor = rotor;
-      return g;
+      g.add(rotor); g.userData.rotor = rotor; return g;
     }
-
     function createStreetLampGroup(col = 0xffe4ad) {
-      const g = new THREE.Group();
-      const pm = new THREE.MeshStandardMaterial({ color: 0x2a3340, metalness: 0.75, roughness: 0.35 });
+      const g = new THREE.Group(), pm = new THREE.MeshStandardMaterial({ color: 0x2a3340, metalness: 0.75, roughness: 0.35 });
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 6.2, 8), pm); pole.position.y = 3.1; g.add(pole);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.12), pm); arm.position.set(0.6, 6.1, 0); g.add(arm);
       const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.28), new THREE.MeshBasicMaterial({ color: col })); bulb.position.set(1.05, 5.98, 0); g.add(bulb);
       return g;
     }
-
     function createFloatingIslandGroup(withWaterfall = false) {
       const g = new THREE.Group();
       const rock = new THREE.Mesh(new THREE.ConeGeometry(7.5, 11.5, 7), new THREE.MeshStandardMaterial({ color: 0x6b6058, roughness: 0.92, flatShading: true }));
@@ -1411,56 +1372,35 @@
       mesh.receiveShadow = true; mesh.frustumCulled = false;
       return mesh;
     }
-
     function updateDynamicTrackElevation(trackMesh, worldDef, worldZ) {
       if (!trackMesh) return;
-      const pos = trackMesh.geometry.attributes.position;
-      const baseH = worldDef.elevation(worldZ);
+      const pos = trackMesh.geometry.attributes.position, baseH = worldDef.elevation(worldZ);
       for (let i = 0; i < pos.count; i++) pos.setY(i, worldDef.elevation(worldZ - pos.getZ(i)) - baseH);
       pos.needsUpdate = true;
       trackMesh.geometry.computeVertexNormals();
     }
-
     function addScrollingProp(obj, x, z, yOffset = 0, kind = 'static', speedFactor = 1.0) {
       obj.userData.baseX = x; obj.userData.baseZ = z; obj.userData.yOffset = yOffset;
       obj.userData.kind = kind; obj.userData.speedFactor = speedFactor;
-      obj.position.set(x, yOffset, z);
-      activeWorldGroup.add(obj);
-      scrollingProps.push(obj);
-      return obj;
+      obj.position.set(x, yOffset, z); activeWorldGroup.add(obj); scrollingProps.push(obj); return obj;
     }
-
     function createParticleField({ count, color, size, spreadX, spreadY, spreadZ, tex, additive = false }) {
-      const geo = new THREE.BufferGeometry();
-      const positions = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * spreadX;
-        positions[i * 3 + 1] = Math.random() * spreadY;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * spreadZ;
-      }
+      const geo = new THREE.BufferGeometry(), positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) { positions[i * 3] = (Math.random() - 0.5) * spreadX; positions[i * 3 + 1] = Math.random() * spreadY; positions[i * 3 + 2] = (Math.random() - 0.5) * spreadZ; }
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-        color, size, map: tex || sharedTextures.particleSoft,
-        transparent: true, opacity: 0.85, depthWrite: false,
-        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      }));
-      pts.frustumCulled = false;
-      return pts;
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, map: tex || sharedTextures.particleSoft, transparent: true, opacity: 0.85, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      pts.frustumCulled = false; return pts;
     }
-
     function addTerrainRibbon(sideWidth, xOffset, colorHex, rough = 0.9, sideFactor = 1) {
-      const geo = new THREE.PlaneGeometry(sideWidth, CORRIDOR_LEN, 12, 48);
-      geo.rotateX(-Math.PI / 2);
+      const geo = new THREE.PlaneGeometry(sideWidth, CORRIDOR_LEN, 12, 48); geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const lx = pos.getX(i), lz = pos.getZ(i);
-        const dist = Math.max(0, (lx * sideFactor) + sideWidth * 0.5);
+        const lx = pos.getX(i), lz = pos.getZ(i), dist = Math.max(0, (lx * sideFactor) + sideWidth * 0.5);
         pos.setY(i, Math.pow(dist / sideWidth, 1.35) * 17 + (Math.sin(lz * 0.055 + lx * 0.14) * 3.8 + Math.cos(lz * 0.025) * 4.5) * Math.min(1, dist / 12) - 0.35);
       }
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorHex, roughness: rough, flatShading: true }));
-      mesh.position.x = xOffset; mesh.receiveShadow = true; mesh.frustumCulled = false;
-      activeWorldGroup.add(mesh);
+      mesh.position.x = xOffset; mesh.receiveShadow = true; mesh.frustumCulled = false; activeWorldGroup.add(mesh);
     }
 
     const WORLDS = [
@@ -1488,11 +1428,6 @@
             const palm = createPalmTreeGroup(); palm.scale.setScalar(0.85 + Math.random() * 0.45); palm.rotation.y = Math.random() * Math.PI * 2;
             addScrollingProp(palm, 6.2 + Math.random() * 14, (i / 34) * CORRIDOR_LEN - HALF_CORRIDOR, -0.45);
           }
-          const rm = new THREE.MeshStandardMaterial({ color: 0x8b867a, roughness: 0.9, flatShading: true });
-          for (let i = 0; i < 18; i++) {
-            const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + Math.random() * 1.4, 0), rm); r.scale.set(1.3, 0.7, 1);
-            addScrollingProp(r, i % 2 === 0 ? -4.8 - Math.random() * 6 : 5.5 + Math.random() * 20, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, -0.6);
-          }
           activeParticles = createParticleField({ count: 160, color: 0xfff8dc, size: 0.14, spreadX: 30, spreadY: 8, spreadZ: 90, additive: true });
           group.add(activeParticles);
           worldTickFn = (t, dt, spdMps) => {
@@ -1512,23 +1447,16 @@
           const trackMat = new THREE.MeshStandardMaterial({ map: sharedTextures.dirtMap.map, color: 0xb7ab98, roughness: 0.94 });
           activeTrackMesh = createDynamicTrack(5.0, trackMat); group.add(activeTrackMesh);
           addTerrainRibbon(90, 47.5, 0x446338, 0.92, 1); addTerrainRibbon(90, -47.5, 0x446338, 0.92, -1);
-          const mm = new THREE.MeshStandardMaterial({ color: 0x627082, roughness: 0.88, flatShading: true });
-          const cm = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, flatShading: true });
+          const mm = new THREE.MeshStandardMaterial({ color: 0x627082, roughness: 0.88, flatShading: true }), cm = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, flatShading: true });
           for (let i = 0; i < 18; i++) {
             const m = new THREE.Group(), h = 38 + Math.random() * 44, r = 24 + Math.random() * 18;
             const b = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mm); b.position.y = h * 0.5 - 6; m.add(b);
             const c = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 6), cm); c.position.y = h * 0.8 - 6; m.add(c);
             addScrollingProp(m, (i % 2 === 0 ? 1 : -1) * (62 + Math.random() * 35), (i / 18) * CORRIDOR_LEN - HALF_CORRIDOR, 0);
           }
-          for (let i = 0; i < 48; i++) {
-            const p = createPineTreeGroup(Math.random() > 0.72); p.scale.setScalar(0.8 + Math.random() * 0.55);
-            addScrollingProp(p, (i % 2 === 0 ? 1 : -1) * (6.2 + Math.random() * 20), (i / 48) * CORRIDOR_LEN - HALF_CORRIDOR, -0.35);
-          }
-          const pm = new THREE.MeshStandardMaterial({ color: 0x6e4f33, roughness: 0.9 });
-          for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 40) addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, 0.14), pm), 3.0, z, 0.6, 'track');
+          for (let i = 0; i < 48; i++) { const p = createPineTreeGroup(Math.random() > 0.72); p.scale.setScalar(0.8 + Math.random() * 0.55); addScrollingProp(p, (i % 2 === 0 ? 1 : -1) * (6.2 + Math.random() * 20), (i / 48) * CORRIDOR_LEN - HALF_CORRIDOR, -0.35); }
           activeParticles = createParticleField({ count: 180, color: 0xfff0d4, size: 0.14, spreadX: 35, spreadY: 12, spreadZ: 85, additive: true });
-          group.add(activeParticles);
-          worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.16) % 1; };
+          group.add(activeParticles); worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.16) % 1; };
         },
       },
       {
@@ -1542,21 +1470,13 @@
           activeTrackMesh = createDynamicTrack(4.8, trackMat); group.add(activeTrackMesh);
           addTerrainRibbon(80, 42.4, 0x7a4e26, 0.95, 1); addTerrainRibbon(80, -42.4, 0x7a4e26, 0.95, -1);
           const pal = [0xd9531e, 0xe88b1c, 0xf2c12e, 0xb8331c, 0xc96a21];
-          for (let i = 0; i < 54; i++) {
-            const t = createAutumnTreeGroup(pal[i % pal.length]); t.scale.setScalar(0.8 + Math.random() * 0.55); t.rotation.y = Math.random() * Math.PI * 2;
-            addScrollingProp(t, (i % 2 === 0 ? 1 : -1) * (4.8 + Math.random() * 19), (i / 54) * CORRIDOR_LEN - HALF_CORRIDOR, -0.2);
-          }
-          const bm = new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 0.9, flatShading: true });
-          for (let i = 0; i < 20; i++) addScrollingProp(new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + Math.random() * 1.1, 0), bm), (i % 2 === 0 ? 1 : -1) * (3.8 + Math.random() * 8), Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, 0.1);
+          for (let i = 0; i < 54; i++) { const t = createAutumnTreeGroup(pal[i % pal.length]); t.scale.setScalar(0.8 + Math.random() * 0.55); addScrollingProp(t, (i % 2 === 0 ? 1 : -1) * (4.8 + Math.random() * 19), (i / 54) * CORRIDOR_LEN - HALF_CORRIDOR, -0.2); }
           activeParticles = createParticleField({ count: 260, color: 0xffa23a, size: 0.42, spreadX: 30, spreadY: 14, spreadZ: 80, tex: sharedTextures.leafTex });
           group.add(activeParticles);
           worldTickFn = (t, dt) => {
             trackMat.map.offset.y = (state.worldZ * 0.18) % 1;
             const pos = activeParticles.geometry.attributes.position;
-            for (let i = 0; i < pos.count; i++) {
-              let y = pos.getY(i) - dt * 1.35; if (y < 0) y = 14;
-              pos.setY(i, y); pos.setX(i, pos.getX(i) + Math.sin(t * 1.6 + i) * dt * 0.9);
-            }
+            for (let i = 0; i < pos.count; i++) { let y = pos.getY(i) - dt * 1.35; if (y < 0) y = 14; pos.setY(i, y); pos.setX(i, pos.getX(i) + Math.sin(t * 1.6 + i) * dt * 0.9); }
             pos.needsUpdate = true;
           };
         },
@@ -1570,29 +1490,17 @@
         build(group) {
           const trackMat = new THREE.MeshStandardMaterial({ map: sharedTextures.dirtMap.map, color: 0xc97b4c, roughness: 0.95 });
           activeTrackMesh = createDynamicTrack(5.2, trackMat); group.add(activeTrackMesh);
-          const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, CORRIDOR_LEN, 12, 16), new THREE.MeshStandardMaterial({ color: 0xb95f36, roughness: 0.96 }));
+          const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, CORRIDOR_LEN), new THREE.MeshStandardMaterial({ color: 0xb95f36, roughness: 0.96 }));
           floor.rotation.x = -Math.PI / 2; floor.position.y = -0.35; group.add(floor);
           const mc = [0xa84329, 0xc05633, 0x8c3420];
           for (let i = 0; i < 20; i++) {
             const g = new THREE.Group(), h = 18 + Math.random() * 28;
             const m1 = new THREE.Mesh(new THREE.CylinderGeometry(8 + Math.random() * 9, 13 + Math.random() * 11, h, 7), new THREE.MeshStandardMaterial({ color: mc[i % 3], roughness: 0.94, flatShading: true }));
-            m1.position.y = h * 0.5 - 1; g.add(m1);
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(7 + Math.random() * 7, 9 + Math.random() * 7, h * 0.25, 7), new THREE.MeshStandardMaterial({ color: 0xd97a4a, roughness: 0.92, flatShading: true }));
-            cap.position.y = h * 0.92; g.add(cap);
-            addScrollingProp(g, (i % 2 === 0 ? 1 : -1) * (24 + Math.random() * 44), (i / 20) * CORRIDOR_LEN - HALF_CORRIDOR, 0);
+            m1.position.y = h * 0.5 - 1; g.add(m1); addScrollingProp(g, (i % 2 === 0 ? 1 : -1) * (24 + Math.random() * 44), (i / 20) * CORRIDOR_LEN - HALF_CORRIDOR, 0);
           }
-          for (let i = 0; i < 30; i++) {
-            const c = createCactusGroup(); c.scale.setScalar(0.75 + Math.random() * 0.65); c.rotation.y = Math.random() * Math.PI * 2;
-            addScrollingProp(c, (i % 2 === 0 ? 1 : -1) * (5.2 + Math.random() * 14), Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, -0.35);
-          }
-          const twm = new THREE.MeshStandardMaterial({ color: 0x8b6f40, wireframe: true });
-          for (let i = 0; i < 6; i++) addScrollingProp(new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), twm), (Math.random() - 0.5) * 16, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, 0.5, 'tumble');
+          for (let i = 0; i < 30; i++) { const c = createCactusGroup(); c.scale.setScalar(0.75 + Math.random() * 0.65); addScrollingProp(c, (i % 2 === 0 ? 1 : -1) * (5.2 + Math.random() * 14), Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, -0.35); }
           activeParticles = createParticleField({ count: 190, color: 0xffc891, size: 0.16, spreadX: 40, spreadY: 9, spreadZ: 85 });
-          group.add(activeParticles);
-          worldTickFn = (t, dt) => {
-            trackMat.map.offset.y = (state.worldZ * 0.18) % 1;
-            scrollingProps.forEach((p) => { if (p.userData.kind === 'tumble') { p.rotation.z -= dt * 2.8; p.position.x = Math.sin(t * 0.35 + p.userData.baseZ) * 9; } });
-          };
+          group.add(activeParticles); worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.18) % 1; };
         },
       },
       {
@@ -1605,21 +1513,11 @@
           activeTrackMesh = createDynamicTrack(5.2, new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.38, metalness: 0.12 })); group.add(activeTrackMesh);
           addTerrainRibbon(95, 49.5, 0xcbe5fb, 0.55, 1); addTerrainRibbon(95, -49.5, 0xcbe5fb, 0.55, -1);
           const im = new THREE.MeshPhysicalMaterial({ color: 0x8ad8f8, roughness: 0.22, metalness: 0.05, clearcoat: 0.7 });
-          for (let i = 0; i < 16; i++) {
-            const g = new THREE.Mesh(new THREE.OctahedronGeometry(10 + Math.random() * 14, 0), im); g.scale.set(1.2, 1.8, 0.9);
-            addScrollingProp(g, (i % 2 === 0 ? 1 : -1) * (32 + Math.random() * 40), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, 4);
-          }
-          for (let i = 0; i < 38; i++) {
-            const p = createPineTreeGroup(true); p.scale.setScalar(0.85 + Math.random() * 0.5);
-            addScrollingProp(p, (i % 2 === 0 ? 1 : -1) * (6.2 + Math.random() * 18), (i / 38) * CORRIDOR_LEN - HALF_CORRIDOR, -0.3);
-          }
+          for (let i = 0; i < 16; i++) { const g = new THREE.Mesh(new THREE.OctahedronGeometry(10 + Math.random() * 14, 0), im); g.scale.set(1.2, 1.8, 0.9); addScrollingProp(g, (i % 2 === 0 ? 1 : -1) * (32 + Math.random() * 40), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, 4); }
+          for (let i = 0; i < 38; i++) { const p = createPineTreeGroup(true); p.scale.setScalar(0.85 + Math.random() * 0.5); addScrollingProp(p, (i % 2 === 0 ? 1 : -1) * (6.2 + Math.random() * 18), (i / 38) * CORRIDOR_LEN - HALF_CORRIDOR, -0.3); }
           activeParticles = createParticleField({ count: 420, color: 0xffffff, size: 0.22, spreadX: 40, spreadY: 16, spreadZ: 85 });
           group.add(activeParticles);
-          worldTickFn = (t, dt) => {
-            const pos = activeParticles.geometry.attributes.position;
-            for (let i = 0; i < pos.count; i++) { let y = pos.getY(i) - dt * 1.9; if (y < 0) y = 16; pos.setY(i, y); }
-            pos.needsUpdate = true;
-          };
+          worldTickFn = (t, dt) => { const pos = activeParticles.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { let y = pos.getY(i) - dt * 1.9; if (y < 0) y = 16; pos.setY(i, y); } pos.needsUpdate = true; };
         },
       },
       {
@@ -1632,23 +1530,11 @@
           const trackMat = new THREE.MeshStandardMaterial({ map: sharedTextures.cobbleMap.map, normalMap: sharedTextures.cobbleMap.normalMap, roughness: 0.84 });
           activeTrackMesh = createDynamicTrack(5.4, trackMat); group.add(activeTrackMesh);
           addTerrainRibbon(95, 50, 0x5c9442, 0.92, 1); addTerrainRibbon(95, -50, 0x5c9442, 0.92, -1);
-          const wm = new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.94 });
-          for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 8) {
-            const pair = new THREE.Group();
-            [-3.3, 3.3].forEach((wx) => { const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 7.6), wm); w.position.set(wx, 0.4, 0); pair.add(w); });
-            addScrollingProp(pair, 0, z, 0, 'track');
-          }
-          for (let i = 0; i < 16; i++) {
-            const c = createCottageGroup(), s = i % 2 === 0 ? 1 : -1; c.rotation.y = s > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-            addScrollingProp(c, s * (11.5 + Math.random() * 5), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, -0.2);
-          }
+          for (let i = 0; i < 16; i++) { const c = createCottageGroup(), s = i % 2 === 0 ? 1 : -1; c.rotation.y = s > 0 ? -Math.PI * 0.5 : Math.PI * 0.5; addScrollingProp(c, s * (11.5 + Math.random() * 5), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, -0.2); }
           for (let i = 0; i < 6; i++) addScrollingProp(createWindmillGroup(), (i % 2 === 0 ? 1 : -1) * (26 + Math.random() * 14), (i / 6) * CORRIDOR_LEN - HALF_CORRIDOR, 0);
           activeParticles = createParticleField({ count: 140, color: 0xfff8b8, size: 0.14, spreadX: 28, spreadY: 6, spreadZ: 80, additive: true });
           group.add(activeParticles);
-          worldTickFn = (t, dt) => {
-            trackMat.map.offset.y = (state.worldZ * 0.25) % 1; trackMat.normalMap.offset.y = (state.worldZ * 0.25) % 1;
-            scrollingProps.forEach((p) => { if (p.userData.rotor) p.userData.rotor.rotation.z -= dt * 0.55; });
-          };
+          worldTickFn = (t, dt) => { trackMat.map.offset.y = (state.worldZ * 0.25) % 1; trackMat.normalMap.offset.y = (state.worldZ * 0.25) % 1; scrollingProps.forEach((p) => { if (p.userData.rotor) p.userData.rotor.rotation.z -= dt * 0.55; }); };
         },
       },
       {
@@ -1663,18 +1549,10 @@
           const base = new THREE.Mesh(new THREE.PlaneGeometry(240, CORRIDOR_LEN), new THREE.MeshStandardMaterial({ color: 0x1a1e28, roughness: 0.88 }));
           base.rotation.x = -Math.PI / 2; base.position.y = -0.25; group.add(base);
           const gm = new THREE.MeshStandardMaterial({ color: 0x1e2c44, emissive: 0xffffff, emissiveMap: sharedTextures.skyscrapersEmissive, emissiveIntensity: 0.78, metalness: 0.82, roughness: 0.2 });
-          for (let i = 0; i < 42; i++) {
-            const w = 9 + Math.random() * 11, h = 28 + Math.random() * 68;
-            addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(w, h, 9 + Math.random() * 11), gm), (i % 2 === 0 ? 1 : -1) * (13 + w * 0.5 + Math.random() * 18), (i / 42) * CORRIDOR_LEN - HALF_CORRIDOR, h * 0.5 - 0.3);
-          }
-          for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 20) {
-            addScrollingProp(createStreetLampGroup(0xffd28a), -4.3, z, 0, 'track');
-            const lp2 = createStreetLampGroup(0xffd28a); lp2.rotation.y = Math.PI; addScrollingProp(lp2, 4.3, z, 0, 'track');
-          }
-          for (let z = -HALF_CORRIDOR + 40; z < HALF_CORRIDOR; z += 106) addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(22, 1.3, 4.0), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.38 })), 0, z, 8.2);
+          for (let i = 0; i < 42; i++) { const w = 9 + Math.random() * 11, h = 28 + Math.random() * 68; addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(w, h, 10 + Math.random() * 8), gm), (i % 2 === 0 ? 1 : -1) * (13 + w * 0.5 + Math.random() * 18), (i / 42) * CORRIDOR_LEN - HALF_CORRIDOR, h * 0.5 - 0.3); }
+          for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 20) { addScrollingProp(createStreetLampGroup(0xffd28a), -4.3, z, 0, 'track'); const lp2 = createStreetLampGroup(0xffd28a); lp2.rotation.y = Math.PI; addScrollingProp(lp2, 4.3, z, 0, 'track'); }
           activeParticles = createParticleField({ count: 140, color: 0xffd59e, size: 0.14, spreadX: 35, spreadY: 16, spreadZ: 85, additive: true });
-          group.add(activeParticles);
-          worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.16) % 1; };
+          group.add(activeParticles); worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.16) % 1; };
         },
       },
       {
@@ -1689,20 +1567,15 @@
           const base = new THREE.Mesh(new THREE.PlaneGeometry(240, CORRIDOR_LEN), new THREE.MeshStandardMaterial({ color: 0x080412, roughness: 0.45, metalness: 0.5 }));
           base.rotation.x = -Math.PI / 2; base.position.y = -0.3; group.add(base);
           const tm = new THREE.MeshStandardMaterial({ color: 0x0a0d1c, emissive: 0x22d3ee, emissiveMap: sharedTextures.skyscrapersEmissive, emissiveIntensity: 0.55, metalness: 0.88, roughness: 0.18 });
-          for (let i = 0; i < 42; i++) {
-            const w = 8 + Math.random() * 10, h = 34 + Math.random() * 72;
-            addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(w, h, w), tm), (i % 2 === 0 ? 1 : -1) * (12 + w * 0.5 + Math.random() * 14), (i / 42) * CORRIDOR_LEN - HALF_CORRIDOR, h * 0.5 - 0.3);
-          }
+          for (let i = 0; i < 42; i++) { const w = 8 + Math.random() * 10, h = 34 + Math.random() * 72; addScrollingProp(new THREE.Mesh(new THREE.BoxGeometry(w, h, w), tm), (i % 2 === 0 ? 1 : -1) * (12 + w * 0.5 + Math.random() * 14), (i / 42) * CORRIDOR_LEN - HALF_CORRIDOR, h * 0.5 - 0.3); }
           const ag = new THREE.TorusGeometry(6.8, 0.16, 8, 24, Math.PI);
           for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 20) addScrollingProp(new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: Math.abs(Math.round(z / 20)) % 2 === 0 ? 0x00f5ff : 0xff2a85 })), 0, z, 0, 'track');
           for (let i = 0; i < 10; i++) {
             const ad = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 4.25), new THREE.MeshBasicMaterial({ map: sharedTextures.holoAds[i % sharedTextures.holoAds.length], transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-            const s = i % 2 === 0 ? 1 : -1; ad.rotation.y = s > 0 ? -0.45 : 0.45;
-            addScrollingProp(ad, s * 9.5, (i / 10) * CORRIDOR_LEN - HALF_CORRIDOR, 9.5);
+            const s = i % 2 === 0 ? 1 : -1; ad.rotation.y = s > 0 ? -0.45 : 0.45; addScrollingProp(ad, s * 9.5, (i / 10) * CORRIDOR_LEN - HALF_CORRIDOR, 9.5);
           }
           activeParticles = createParticleField({ count: 240, color: 0x00f5ff, size: 0.2, spreadX: 38, spreadY: 16, spreadZ: 90, additive: true });
-          group.add(activeParticles);
-          worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.18) % 1; };
+          group.add(activeParticles); worldTickFn = () => { trackMat.map.offset.y = (state.worldZ * 0.18) % 1; };
         },
       },
       {
@@ -1716,8 +1589,7 @@
           group.add(activeTrackMesh);
           const rm = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
           for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 10) {
-            const g = new THREE.Group();
-            [-2.55, 2.55].forEach((rx) => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 9.6), rm); r.position.set(rx, 0.12, 0); g.add(r); });
+            const g = new THREE.Group(); [-2.55, 2.55].forEach((rx) => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 9.6), rm); r.position.set(rx, 0.12, 0); g.add(r); });
             addScrollingProp(g, 0, z, 0, 'track');
           }
           const planet = new THREE.Group(); planet.position.set(48, 34, -185);
@@ -1748,25 +1620,14 @@
           activeTrackMesh = createDynamicTrack(5.0, trackMat); group.add(activeTrackMesh);
           const sm = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.88, flatShading: true });
           for (let z = -HALF_CORRIDOR; z < HALF_CORRIDOR; z += 14) {
-            const g = new THREE.Group();
-            [-2.65, 2.65].forEach((px) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, Math.random() > 0.35 ? 1.5 : 0.9, 0.55), sm); p.position.set(px, 0.65, 0); g.add(p); });
+            const g = new THREE.Group(); [-2.65, 2.65].forEach((px) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, Math.random() > 0.35 ? 1.5 : 0.9, 0.55), sm); p.position.set(px, 0.65, 0); g.add(p); });
             addScrollingProp(g, 0, z, 0, 'track');
           }
-          for (let i = 0; i < 16; i++) {
-            const isl = createFloatingIslandGroup(i % 2 === 0); isl.scale.setScalar(0.85 + Math.random() * 0.9);
-            addScrollingProp(isl, (i % 2 === 0 ? 1 : -1) * (20 + Math.random() * 28), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, (Math.random() - 0.5) * 14, 'island');
-          }
+          for (let i = 0; i < 16; i++) { const isl = createFloatingIslandGroup(i % 2 === 0); isl.scale.setScalar(0.85 + Math.random() * 0.9); addScrollingProp(isl, (i % 2 === 0 ? 1 : -1) * (20 + Math.random() * 28), (i / 16) * CORRIDOR_LEN - HALF_CORRIDOR, (Math.random() - 0.5) * 14, 'island'); }
           const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98 });
-          for (let i = 0; i < 28; i++) {
-            const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(8 + Math.random() * 8, 1), cm); cl.scale.set(2.1, 0.48, 1.3);
-            addScrollingProp(cl, (Math.random() - 0.5) * 120, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, -14 - Math.random() * 14);
-          }
+          for (let i = 0; i < 28; i++) { const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(8 + Math.random() * 8, 1), cm); cl.scale.set(2.1, 0.48, 1.3); addScrollingProp(cl, (Math.random() - 0.5) * 120, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, -14 - Math.random() * 14); }
           const bm = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide }), wg = new THREE.PlaneGeometry(0.8, 0.25);
-          for (let i = 0; i < 14; i++) {
-            const b = new THREE.Group(), wl = new THREE.Mesh(wg, bm), wr = new THREE.Mesh(wg, bm);
-            wl.position.x = -0.4; wr.position.x = 0.4; b.add(wl, wr); b.userData = { wl, wr };
-            addScrollingProp(b, (Math.random() - 0.5) * 28, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, 7 + Math.random() * 12, 'bird');
-          }
+          for (let i = 0; i < 14; i++) { const b = new THREE.Group(), wl = new THREE.Mesh(wg, bm), wr = new THREE.Mesh(wg, bm); wl.position.x = -0.4; wr.position.x = 0.4; b.add(wl, wr); b.userData = { wl, wr }; addScrollingProp(b, (Math.random() - 0.5) * 28, Math.random() * CORRIDOR_LEN - HALF_CORRIDOR, 7 + Math.random() * 12, 'bird'); }
           activeParticles = createParticleField({ count: 160, color: 0xffffff, size: 0.24, spreadX: 38, spreadY: 16, spreadZ: 85, additive: true });
           group.add(activeParticles);
           worldTickFn = (t) => {
@@ -1855,29 +1716,20 @@
       createNoiseBuffer(sec = 3) {
         const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * sec, this.ctx.sampleRate), d = buf.getChannelData(0);
         let b0 = 0, b1 = 0, b2 = 0;
-        for (let i = 0; i < d.length; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048;
-          d[i] = (b0 + b1 + b2 + w * 0.18) * 0.4;
-        }
+        for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048; d[i] = (b0 + b1 + b2 + w * 0.18) * 0.4; }
         return buf;
       },
       switchAmbience(type) {
         if (!this.ctx || !this.ambGain) return;
         this.ambCleanup.forEach((fn) => { try { fn(); } catch {} }); this.ambCleanup = [];
-        const bus = this.ctx.createGain(); bus.gain.setValueAtTime(0.001, this.ctx.currentTime);
-        bus.gain.linearRampToValueAtTime(1.0, this.ctx.currentTime + 0.7); bus.connect(this.ambGain);
+        const bus = this.ctx.createGain(); bus.gain.setValueAtTime(0.001, this.ctx.currentTime); bus.gain.linearRampToValueAtTime(1.0, this.ctx.currentTime + 0.7); bus.connect(this.ambGain);
         this.ambCleanup.push(() => { try { bus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15); } catch {} setTimeout(() => { try { bus.disconnect(); } catch {} }, 400); });
         const addNoise = (t, f, q, gv, lf = 0, ld = 0) => {
           const src = this.ctx.createBufferSource(); src.buffer = this.createNoiseBuffer(4); src.loop = true;
           const flt = this.ctx.createBiquadFilter(); flt.type = t; flt.frequency.value = f; flt.Q.value = q;
           const g = this.ctx.createGain(); g.gain.value = gv; src.connect(flt).connect(g).connect(bus); src.start();
           this.ambCleanup.push(() => src.stop());
-          if (lf > 0) {
-            const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
-            lfo.frequency.value = lf; lg.gain.value = ld; lfo.connect(lg).connect(flt.frequency); lfo.start();
-            this.ambCleanup.push(() => lfo.stop());
-          }
+          if (lf > 0) { const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(); lfo.frequency.value = lf; lg.gain.value = ld; lfo.connect(lg).connect(flt.frequency); lfo.start(); this.ambCleanup.push(() => lfo.stop()); }
         };
         const addDrone = (w, f, gv, ff = 400) => {
           const osc = this.ctx.createOscillator(); osc.type = w; osc.frequency.value = f;
@@ -1897,20 +1749,16 @@
         }
       },
     };
-
     function loadMusicFiles(files) {
       if (!files?.length) return;
       state.musicTracks.forEach((t) => URL.revokeObjectURL(t.url));
       state.musicTracks = Array.from(files).map((f) => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
-      state.musicIndex = 0; playCurrentTrack(true);
-      showToast(`Loaded ${state.musicTracks.length} audio track(s)`);
+      state.musicIndex = 0; playCurrentTrack(true); showToast(`Loaded ${state.musicTracks.length} audio track(s)`);
     }
     function playCurrentTrack(autoPlay = true) {
       if (!state.musicTracks.length) return;
-      audioEngine.init();
-      const tr = state.musicTracks[state.musicIndex];
-      audioEngine.audioEl.src = tr.url;
-      $('lbl-track-name').textContent = tr.name.slice(0, 26);
+      audioEngine.init(); const tr = state.musicTracks[state.musicIndex];
+      audioEngine.audioEl.src = tr.url; $('lbl-track-name').textContent = tr.name.slice(0, 26);
       if (autoPlay) audioEngine.audioEl.play().then(() => { state.musicPlaying = true; $('btn-music-play').textContent = 'Pause'; vrConsole.dirty = true; }).catch(() => {});
     }
     function toggleMusicPlay() {
@@ -1928,108 +1776,173 @@
     window.addEventListener('pointerdown', () => audioEngine.init(), { once: true });
 
     // =========================================================================
-    // 7. WEB BLUETOOTH — DOMYOS T900D (acceptAllDevices: true + optionalServices [0x1826, 0xfff0])
+    // 7. UNIVERSAL DECATHLON DOMYOS BLE DRIVER (FTMS 0x1826 + Legacy 0xfff0 20-byte)
     // =========================================================================
-    const FTMS_SERVICE = 0x1826, FTMS_TREADMILL_DATA = 0x2acd, FTMS_CONTROL_POINT = 0x2ad9;
-    const DOMYOS_SERVICE = 0xfff0, DOMYOS_NOTIFY = 0xfff1, DOMYOS_WRITE = 0xfff2;
-    let bleDevice = null, ftmsControlChar = null, domyosWriteChar = null;
+    const FTMS_SERVICE = 0x1826;
+    const FTMS_TREADMILL_DATA = 0x2acd;
+    const FTMS_CONTROL_POINT = 0x2ad9;
+    const FTMS_SPEED_RANGE = 0x2ad4;
+    const FTMS_INCLINE_RANGE = 0x2ad5;
 
-    function buildDomyosPacket(bytes) {
-      const buf = new Uint8Array(bytes.length + 2);
-      buf[0] = 0xf0;
-      let sum = buf[0];
-      for (let i = 0; i < bytes.length; i++) { buf[i + 1] = bytes[i]; sum += bytes[i]; }
-      buf[buf.length - 1] = sum & 0xff;
-      return buf;
+    const DOMYOS_SERVICE = 0xfff0;
+    const DOMYOS_NOTIFY = 0xfff1;
+    const DOMYOS_WRITE = 0xfff2;
+
+    let bleDevice = null;
+    let ftmsControlChar = null;
+    let domyosWriteChar = null;
+    let domyosHeartbeatTimer = 0;
+
+    // Build exact 20-byte legacy Domyos packet with trailing modulo-256 checksum
+    function buildDomyos20BytePacket(payloadBytes) {
+      const pkt = new Uint8Array(20);
+      pkt[0] = 0xf0;
+      for (let i = 0; i < Math.min(payloadBytes.length, 18); i++) pkt[i + 1] = payloadBytes[i];
+      let sum = 0;
+      for (let i = 0; i < 19; i++) sum += pkt[i];
+      pkt[19] = sum & 0xff;
+      return pkt;
     }
 
-    function parseFTMS(dv) {
+    function buildDomyosHeartbeatPacket() {
+      // Standard legacy Domyos console keep-alive poll frame (20 bytes)
+      return buildDomyos20BytePacket([0xac, 0x9c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    }
+
+    function buildDomyosControlPacket(speedKmh, inclinePct) {
+      // Legacy Domyos 0xF0 0xAD 20-byte control frame:
+      // byte[6] = incline encoded as (100 + pct), byte[7] = speed * 10 (uint8)
+      const spdByte = speedKmh !== null ? Math.round(clampSpeedHW(speedKmh) * 10) & 0xff : 0xff;
+      const incByte = inclinePct !== null ? Math.round(100 + clampInclineHW(inclinePct)) & 0xff : 0xff;
+      return buildDomyos20BytePacket([
+        0xad, 0xff, 0xff, 0xff, 0xff, 0xff, incByte, spdByte,
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+      ]);
+    }
+
+    function parseFTMSTreadmillData(dv) {
       const flags = dv.getUint16(0, true); let off = 2;
       if ((flags & 0x01) === 0 && off + 2 <= dv.byteLength) {
-        state.targetSpeedKmh = THREE.MathUtils.clamp(dv.getUint16(off, true) * 0.01, 0, 20);
+        state.actualBeltSpeedKmh = THREE.MathUtils.clamp(dv.getUint16(off, true) * 0.01, 0, 25);
         off += 2;
       }
       if (flags & 0x02) off += 2;
       if (flags & 0x04 && off + 3 <= dv.byteLength) {
         const d = dv.getUint8(off) | (dv.getUint8(off + 1) << 8) | (dv.getUint8(off + 2) << 16);
-        state.distanceM = Math.max(state.distanceM, d);
-        off += 3;
+        state.distanceM = Math.max(state.distanceM, d); off += 3;
       }
       if (flags & 0x08 && off + 2 <= dv.byteLength) {
-        state.targetInclinePct = THREE.MathUtils.clamp(dv.getInt16(off, true) * 0.1, 0, 15);
-        off += 4;
+        state.actualInclinePct = THREE.MathUtils.clamp(dv.getInt16(off, true) * 0.1, 0, 20); off += 4;
       }
       if (flags & 0x10) off += 4;
       if (flags & 0x20) off += 1;
       if (flags & 0x40) off += 1;
-      if (flags & 0x80 && off + 2 <= dv.byteLength) {
-        state.calories = dv.getUint16(off, true);
-        off += 5;
-      }
+      if (flags & 0x80 && off + 2 <= dv.byteLength) { state.calories = dv.getUint16(off, true); off += 5; }
       if (flags & 0x100) off += 1;
       if (flags & 0x200) off += 1;
-      if (flags & 0x400 && off + 2 <= dv.byteLength) {
-        state.elapsedS = Math.max(state.elapsedS, dv.getUint16(off, true));
-      }
+      if (flags & 0x400 && off + 2 <= dv.byteLength) state.elapsedS = Math.max(state.elapsedS, dv.getUint16(off, true));
     }
 
-    function parseDomyos(dv) {
-      if (dv.byteLength < 10 || dv.getUint8(0) !== 0xf0 || dv.getUint8(1) !== 0xbc) return;
-      const spdRaw = (dv.getUint8(6) << 8) | dv.getUint8(7);
-      if (spdRaw >= 0 && spdRaw <= 2500) state.targetSpeedKmh = spdRaw / 100;
-      const incRaw = dv.getUint8(8);
-      if (incRaw >= 100 && incRaw <= 115) state.targetInclinePct = incRaw - 100;
-      else if (incRaw <= 15) state.targetInclinePct = incRaw;
+    function parseLegacyDomyosData(dv) {
+      if (dv.byteLength < 10 || dv.getUint8(0) !== 0xf0) return;
+      const type = dv.getUint8(1);
+      if (type === 0xbc) {
+        // Legacy Domyos telemetry frame
+        const spdRaw = (dv.getUint8(6) << 8) | dv.getUint8(7);
+        if (spdRaw >= 0 && spdRaw <= 2500) state.actualBeltSpeedKmh = spdRaw / 100;
+        const incRaw = dv.getUint8(8);
+        if (incRaw >= 100 && incRaw <= 120) state.actualInclinePct = incRaw - 100;
+        else if (incRaw <= 20) state.actualInclinePct = incRaw;
+        if (dv.byteLength >= 16) {
+          const distRaw = (dv.getUint8(12) << 8) | dv.getUint8(13);
+          if (distRaw > 0) state.distanceM = Math.max(state.distanceM, distRaw * 10);
+        }
+      }
     }
 
     async function connectDomyosBLE() {
       if (!navigator.bluetooth) {
-        showToast('Web Bluetooth unavailable here. Use Android/Laptop Chrome for Phone Bridge.', 4500);
+        showToast('Web Bluetooth unavailable here. Open on Android/Laptop Chrome for Phone Bridge.', 4500);
         return false;
       }
       try {
-        // acceptAllDevices: true ensures Domyos T900D always appears even without advertising 0x1826
         bleDevice = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: [FTMS_SERVICE, DOMYOS_SERVICE],
         });
 
         bleDevice.addEventListener('gattserverdisconnected', () => {
+          clearInterval(domyosHeartbeatTimer); domyosHeartbeatTimer = 0;
           state.bleConnected = false; state.bleMode = 'none';
+          state.beltStarted = false;
           ftmsControlChar = null; domyosWriteChar = null;
           updateConnectionUI();
           showToast('Treadmill Bluetooth disconnected');
         });
 
         const server = await bleDevice.gatt.connect();
-        state.bleDeviceName = bleDevice.name || 'Domyos T900D';
+        state.bleDeviceName = bleDevice.name || 'Domyos Treadmill';
+        state.hwLimits = inferDomyosLimitsFromName(state.bleDeviceName);
 
-        // Prefer standard FTMS (0x1826)
+        // 1. Try Standard FTMS (0x1826) first
         try {
           const svc = await server.getPrimaryService(FTMS_SERVICE);
-          const dc = await svc.getCharacteristic(FTMS_TREADMILL_DATA);
-          dc.addEventListener('characteristicvaluechanged', (e) => parseFTMS(e.target.value));
-          await dc.startNotifications();
+          const dataChar = await svc.getCharacteristic(FTMS_TREADMILL_DATA);
+          dataChar.addEventListener('characteristicvaluechanged', (e) => parseFTMSTreadmillData(e.target.value));
+          await dataChar.startNotifications();
+
+          // Auto-read hardware speed limits (0x2AD4) & incline limits (0x2AD5)
+          try {
+            const srChar = await svc.getCharacteristic(FTMS_SPEED_RANGE);
+            const dv = await srChar.readValue();
+            if (dv.byteLength >= 6) {
+              state.hwLimits.minSpeed = dv.getUint16(0, true) * 0.01;
+              state.hwLimits.maxSpeed = dv.getUint16(2, true) * 0.01;
+              state.hwLimits.speedStep = dv.getUint16(4, true) * 0.01;
+            }
+          } catch {}
+          try {
+            const irChar = await svc.getCharacteristic(FTMS_INCLINE_RANGE);
+            const dv = await irChar.readValue();
+            if (dv.byteLength >= 6) {
+              state.hwLimits.minIncline = Math.max(0, dv.getInt16(0, true) * 0.1);
+              state.hwLimits.maxIncline = dv.getInt16(2, true) * 0.1;
+              state.hwLimits.inclineStep = dv.getUint16(4, true) * 0.1;
+            }
+          } catch {}
+
           try {
             ftmsControlChar = await svc.getCharacteristic(FTMS_CONTROL_POINT);
             await ftmsControlChar.writeValue(new Uint8Array([0x00])); // Request Control
           } catch {}
+
           state.bleMode = 'ftms'; state.bleConnected = true; state.demoMode = false;
+          state.beltStarted = false; state.lastSentBleSpeed = -1; state.lastSentBleIncline = -1;
           updateConnectionUI();
-          showToast(`Connected (FTMS): ${state.bleDeviceName}`);
+          showToast(`FTMS Connected: ${state.bleDeviceName} (Max ${state.hwLimits.maxSpeed} km/h, ${state.hwLimits.maxIncline}%)`, 4500);
           return true;
         } catch {}
 
-        // Fallback: Decathlon Domyos custom service (0xfff0 / 0xfff1 / 0xfff2)
-        const ds = await server.getPrimaryService(DOMYOS_SERVICE);
-        const nc = await ds.getCharacteristic(DOMYOS_NOTIFY);
-        domyosWriteChar = await ds.getCharacteristic(DOMYOS_WRITE);
-        nc.addEventListener('characteristicvaluechanged', (e) => parseDomyos(e.target.value));
-        await nc.startNotifications();
-        try { await domyosWriteChar.writeValue(buildDomyosPacket([0xa9, 0x00, 0x07, 0x01])); } catch {}
+        // 2. Fallback: Legacy Domyos Proprietary Protocol (0xfff0 / 0xfff1 / 0xfff2)
+        const dSvc = await server.getPrimaryService(DOMYOS_SERVICE);
+        const notifyChar = await dSvc.getCharacteristic(DOMYOS_NOTIFY);
+        domyosWriteChar = await dSvc.getCharacteristic(DOMYOS_WRITE);
+        notifyChar.addEventListener('characteristicvaluechanged', (e) => parseLegacyDomyosData(e.target.value));
+        await notifyChar.startNotifications();
+
+        // Send 20-byte init wake frame + start 1s keep-alive heartbeat
+        try { await domyosWriteChar.writeValue(buildDomyos20BytePacket([0xa9, 0x00, 0x07, 0x01, 0x00, 0x00])); } catch {}
+        clearInterval(domyosHeartbeatTimer);
+        domyosHeartbeatTimer = setInterval(() => {
+          if (domyosWriteChar && state.bleConnected) {
+            domyosWriteChar.writeValue(buildDomyosHeartbeatPacket()).catch(() => {});
+          }
+        }, 1000);
+
         state.bleMode = 'domyos'; state.bleConnected = true; state.demoMode = false;
+        state.beltStarted = false; state.lastSentBleSpeed = -1; state.lastSentBleIncline = -1;
         updateConnectionUI();
-        showToast(`Connected (Domyos): ${state.bleDeviceName}`);
+        showToast(`Legacy Domyos Connected: ${state.bleDeviceName} (Max ${state.hwLimits.maxSpeed} km/h, ${state.hwLimits.maxIncline}%)`, 4500);
         return true;
       } catch (err) {
         if (err?.name !== 'NotFoundError') showToast(`Bluetooth error: ${err.message || err}`);
@@ -2038,72 +1951,86 @@
     }
 
     function disconnectBLE() {
+      clearInterval(domyosHeartbeatTimer); domyosHeartbeatTimer = 0;
       if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect();
-      state.bleConnected = false; state.bleMode = 'none';
+      state.bleConnected = false; state.bleMode = 'none'; state.beltStarted = false;
       ftmsControlChar = null; domyosWriteChar = null;
       if (state.bridgeRole !== 'client') state.demoMode = true;
       updateConnectionUI();
     }
 
-    function sendBleSpeed(kmh) {
-      const v = THREE.MathUtils.clamp(kmh, 0, 20);
+    function writeBleSpeedImmediate(kmh) {
+      const v = clampSpeedHW(kmh);
       if (ftmsControlChar) {
         const raw = Math.round(v * 100);
         ftmsControlChar.writeValue(new Uint8Array([0x02, raw & 0xff, (raw >> 8) & 0xff])).catch(() => {});
       } else if (domyosWriteChar) {
-        domyosWriteChar.writeValue(buildDomyosPacket([0xad, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, Math.round(v * 10)])).catch(() => {});
+        domyosWriteChar.writeValue(buildDomyosControlPacket(v, null)).catch(() => {});
       }
     }
 
-    function sendBleIncline(pct) {
-      const v = THREE.MathUtils.clamp(pct, 0, 15);
+    function writeBleInclineImmediate(pct) {
+      const v = clampInclineHW(pct);
       if (ftmsControlChar) {
         const raw = Math.round(v * 10);
         ftmsControlChar.writeValue(new Uint8Array([0x03, raw & 0xff, (raw >> 8) & 0xff])).catch(() => {});
       } else if (domyosWriteChar) {
-        domyosWriteChar.writeValue(buildDomyosPacket([0xad, 0xff, 0xff, 0xff, 0xff, 0xff, Math.round(100 + v), 0xff])).catch(() => {});
+        domyosWriteChar.writeValue(buildDomyosControlPacket(null, v)).catch(() => {});
       }
     }
 
-    async function sendBleStop() {
+    // Throttled BLE sender: <= 1 write every 1.5s, only if delta >= 0.2 km/h or >= 0.5%
+    function sendBleThrottled(now, targetSpd, targetInc) {
+      if (!state.bleConnected || !state.beltStarted || state.estopActive) return;
+      if (now - state.lastBleSendMs < BLE_THROTTLE_MS) return;
+
+      const spdDiff = targetSpd !== null ? Math.abs(targetSpd - state.lastSentBleSpeed) : 0;
+      const incDiff = targetInc !== null ? Math.abs(targetInc - state.lastSentBleIncline) : 0;
+
+      if (targetSpd !== null && spdDiff >= BLE_SPEED_EPS) {
+        state.lastBleSendMs = now;
+        state.lastSentBleSpeed = targetSpd;
+        writeBleSpeedImmediate(targetSpd);
+        return; // Max 1 BLE characteristic write per interval for stability
+      }
+      if (targetInc !== null && incDiff >= BLE_INCLINE_EPS) {
+        state.lastBleSendMs = now;
+        state.lastSentBleIncline = targetInc;
+        writeBleInclineImmediate(targetInc);
+      }
+    }
+
+    async function sendBleEmergencyStop() {
+      state.lastSentBleSpeed = 0; state.lastSentBleIncline = 0;
       if (ftmsControlChar) {
         await ftmsControlChar.writeValue(new Uint8Array([0x08, 0x01])).catch(() => {});
         await ftmsControlChar.writeValue(new Uint8Array([0x03, 0x00, 0x00])).catch(() => {});
       } else if (domyosWriteChar) {
-        sendBleSpeed(0);
-        sendBleIncline(0);
+        await domyosWriteChar.writeValue(buildDomyosControlPacket(0, 0)).catch(() => {});
       }
     }
 
     // =========================================================================
     // 8. WIRELESS MOBILE BLUETOOTH BRIDGE (PeerJS 1.5.4 Host <-> VR Receiver)
     // =========================================================================
-    let peerInstance = null;
-    let peerConn = null;
-    let hostStreamTimer = 0;
+    let peerInstance = null, peerConn = null, hostStreamTimer = 0;
 
     function destroyPeer() {
-      clearInterval(hostStreamTimer);
-      hostStreamTimer = 0;
+      clearInterval(hostStreamTimer); hostStreamTimer = 0;
       if (peerConn) { try { peerConn.close(); } catch {} peerConn = null; }
       if (peerInstance) { try { peerInstance.destroy(); } catch {} peerInstance = null; }
       state.bridgeConnected = false;
     }
 
-    function random4DigitCode() {
-      return String(Math.floor(1000 + Math.random() * 9000));
-    }
-
-    // --- HOST MODE (Android Phone / Laptop Chrome) ---
     function startPhoneBridgeHost(attempt = 0) {
       if (typeof window.Peer !== 'function') {
-        showToast('PeerJS failed to load from unpkg.com. Check internet connection.', 4500);
-        $('host-peer-status').textContent = 'PeerJS library unavailable.';
+        showToast('PeerJS failed to load from unpkg.com.', 4500);
+        $('host-peer-status').textContent = 'PeerJS unavailable.';
         return;
       }
       destroyPeer();
       state.bridgeRole = 'host';
-      const code = random4DigitCode();
+      const code = String(Math.floor(1000 + Math.random() * 9000));
       state.bridgeRoomCode = code;
       $('host-room-code').textContent = code;
       $('host-peer-status').textContent = 'Registering room code on PeerJS…';
@@ -2113,9 +2040,8 @@
       peerInstance = peer;
 
       peer.on('open', () => {
-        $('host-peer-status').textContent = 'Ready — waiting for Meta Quest 3 to enter code';
-        // Stream telemetry every 150ms (works for both real BLE and simulated sliders!)
-        hostStreamTimer = setInterval(streamTelemetryToVR, 150);
+        $('host-peer-status').textContent = 'Ready — enter this 4-digit code in Meta Quest 3';
+        hostStreamTimer = setInterval(streamTelemetryToVR, 200);
       });
 
       peer.on('connection', (conn) => {
@@ -2124,219 +2050,201 @@
         conn.on('open', () => {
           state.bridgeConnected = true;
           $('host-peer-status').textContent = 'VR Headset Linked — streaming live telemetry';
-          showToast('Meta Quest 3 linked to Phone Bridge!');
+          showToast('Meta Quest 3 linked!');
           updateConnectionUI();
           streamTelemetryToVR();
         });
         conn.on('data', (msg) => handleCommandFromVR(msg));
         conn.on('close', () => {
           if (peerConn === conn) {
-            peerConn = null;
-            state.bridgeConnected = false;
-            $('host-peer-status').textContent = 'VR Headset disconnected — waiting for reconnect';
+            peerConn = null; state.bridgeConnected = false;
+            $('host-peer-status').textContent = 'VR Headset disconnected — waiting…';
             updateConnectionUI();
           }
         });
       });
 
       peer.on('error', (err) => {
-        if (err?.type === 'unavailable-id' && attempt < 5) {
-          startPhoneBridgeHost(attempt + 1);
-          return;
-        }
+        if (err?.type === 'unavailable-id' && attempt < 5) { startPhoneBridgeHost(attempt + 1); return; }
         $('host-peer-status').textContent = `PeerJS error: ${err?.type || err?.message || err}`;
       });
     }
 
     function stopPhoneBridgeHost() {
-      destroyPeer();
-      state.bridgeRole = 'none';
-      state.bridgeRoomCode = '';
+      destroyPeer(); state.bridgeRole = 'none'; state.bridgeRoomCode = '';
       $('host-room-code').textContent = '----';
       $('host-peer-status').textContent = 'Host stopped';
       updateConnectionUI();
     }
 
     function streamTelemetryToVR() {
-      if (state.bridgeRole !== 'host' || !peerConn || !peerConn.open) return;
-      const spd = state.bleConnected ? state.targetSpeedKmh : parseFloat($('host-sim-spd').value) || 0;
-      const inc = state.bleConnected ? state.targetInclinePct : parseFloat($('host-sim-inc').value) || 0;
-      const payload = {
-        type: 'telemetry',
-        speed: Number(spd.toFixed(2)),
-        incline: Number(inc.toFixed(1)),
-        distance: Math.round(state.distanceM),
-        time: Math.round(state.elapsedS),
-        calories: Math.round(state.calories),
-        source: state.bleConnected ? state.bleMode : 'sim',
-      };
-      try { peerConn.send(payload); } catch {}
+      if (state.bridgeRole !== 'host' || !peerConn?.open) return;
+      const spd = state.bleConnected ? state.actualBeltSpeedKmh : (parseFloat($('host-sim-spd').value) || 0);
+      const inc = state.bleConnected ? state.actualInclinePct : (parseFloat($('host-sim-inc').value) || 0);
+      try {
+        peerConn.send({
+          type: 'telemetry',
+          speed: Number(spd.toFixed(2)),
+          incline: Number(inc.toFixed(1)),
+          distance: Math.round(state.distanceM),
+          time: Math.round(state.elapsedS),
+          calories: Math.round(state.calories),
+          source: state.bleConnected ? state.bleMode : 'sim',
+          hwMaxSpeed: state.hwLimits.maxSpeed,
+          hwMaxIncline: state.hwLimits.maxIncline,
+          modelName: state.hwLimits.modelName,
+          beltStarted: spd > 0,
+        });
+      } catch {}
     }
 
     function handleCommandFromVR(msg) {
       if (!msg || typeof msg !== 'object' || msg.type !== 'cmd') return;
+      const now = performance.now();
       if (msg.estop) {
-        state.targetSpeedKmh = 0;
-        state.targetInclinePct = 0;
-        $('host-sim-spd').value = 0;
-        $('host-sim-inc').value = 0;
-        $('host-sim-spd-lbl').textContent = '0.0 km/h';
-        $('host-sim-inc-lbl').textContent = '0.0 %';
-        $('host-last-cmd').innerHTML = 'Last command from VR: <strong>EMERGENCY STOP (0% incline)</strong>';
-        if (state.bleConnected) sendBleStop();
+        state.estopActive = true; state.beltStarted = false;
+        state.targetSpeedKmh = 0; state.targetInclinePct = 0;
+        $('host-sim-spd').value = 0; $('host-sim-inc').value = 0;
+        $('host-sim-spd-lbl').textContent = '0.0 km/h'; $('host-sim-inc-lbl').textContent = '0.0 %';
+        $('host-last-cmd').innerHTML = 'Last command from VR: <strong>EMERGENCY STOP (0%)</strong>';
+        if (state.bleConnected) sendBleEmergencyStop();
         streamTelemetryToVR();
         return;
       }
+      if (typeof msg.level === 'number' && Number.isFinite(msg.level)) {
+        state.level = THREE.MathUtils.clamp(Math.round(msg.level), MIN_LEVEL, MAX_LEVEL);
+        $('host-lvl-display').textContent = `Level: ${state.level}`;
+      }
       const parts = [];
+      let nextSpd = null, nextInc = null;
       if (typeof msg.speed === 'number' && Number.isFinite(msg.speed)) {
-        const s = THREE.MathUtils.clamp(msg.speed, 0, 20);
-        state.targetSpeedKmh = s;
-        $('host-sim-spd').value = s;
-        $('host-sim-spd-lbl').textContent = `${s.toFixed(1)} km/h`;
-        if (state.bleConnected) sendBleSpeed(s);
-        parts.push(`Speed ${s.toFixed(1)} km/h`);
+        nextSpd = clampSpeedHW(msg.speed);
+        state.targetSpeedKmh = nextSpd;
+        parts.push(`Target ${nextSpd.toFixed(1)} km/h`);
       }
       if (typeof msg.incline === 'number' && Number.isFinite(msg.incline)) {
-        const inc = THREE.MathUtils.clamp(msg.incline, 0, 15);
-        state.targetInclinePct = inc;
-        $('host-sim-inc').value = inc;
-        $('host-sim-inc-lbl').textContent = `${inc.toFixed(1)} %`;
-        if (state.bleConnected) sendBleIncline(inc);
-        parts.push(`Incline ${inc.toFixed(1)}%`);
+        nextInc = clampInclineHW(msg.incline);
+        state.targetInclinePct = nextInc;
+        parts.push(`Incline ${nextInc.toFixed(1)}%`);
+      }
+      if (state.bleConnected) {
+        sendBleThrottled(now, nextSpd, nextInc);
+      } else {
+        if (nextInc !== null) {
+          $('host-sim-inc').value = nextInc;
+          $('host-sim-inc-lbl').textContent = `${nextInc.toFixed(1)} %`;
+        }
       }
       if (parts.length) {
         $('host-last-cmd').innerHTML = `Last command from VR: <strong>${parts.join(' · ')}</strong>`;
       }
     }
 
-    // --- CLIENT MODE (Meta Quest 3 VR Receiver) ---
     function connectVRToPhone(codeInput) {
       const code = String(codeInput || '').replace(/\D/g, '').slice(0, 4);
-      if (code.length !== 4) {
-        showToast('Please enter a 4-digit numeric room code');
-        $('client-status').innerHTML = 'Status: <strong>Enter all 4 digits</strong>';
-        return;
-      }
-      if (typeof window.Peer !== 'function') {
-        showToast('PeerJS failed to load from unpkg.com');
-        $('client-status').innerHTML = 'Status: <strong>PeerJS unavailable</strong>';
-        return;
-      }
-
+      if (code.length !== 4) { showToast('Enter all 4 digits'); $('client-status').innerHTML = 'Status: <strong>Enter all 4 digits</strong>'; return; }
+      if (typeof window.Peer !== 'function') { showToast('PeerJS unavailable'); return; }
       destroyPeer();
-      state.bridgeRole = 'client';
-      state.bridgeRoomCode = code;
+      state.bridgeRole = 'client'; state.bridgeRoomCode = code;
       $('client-code-input').value = code;
       $('client-status').innerHTML = `Status: <strong>Connecting to room ${code}…</strong>`;
       vrConsole.dirty = true;
 
       const peer = new window.Peer({ debug: 1 });
       peerInstance = peer;
-
       peer.on('open', () => {
         const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
         peerConn = conn;
-
         conn.on('open', () => {
-          state.bridgeConnected = true;
-          state.demoMode = false;
-          state.vrKeypadOpen = false;
+          state.bridgeConnected = true; state.demoMode = false; state.vrKeypadOpen = false;
+          state.lastSentBridgeSpeed = -1; state.lastSentBridgeIncline = -1;
           $('client-status').innerHTML = `Status: <strong>Linked to Phone (Room ${code})</strong>`;
           showToast(`Linked to Phone Bridge (${code})!`);
           updateConnectionUI();
           $('modal-client').classList.remove('open');
         });
-
         conn.on('data', (msg) => {
           if (!msg || typeof msg !== 'object' || msg.type !== 'telemetry') return;
-          if (typeof msg.speed === 'number' && Number.isFinite(msg.speed)) {
-            state.targetSpeedKmh = THREE.MathUtils.clamp(msg.speed, 0, 20);
-          }
-          if (typeof msg.incline === 'number' && Number.isFinite(msg.incline) && !state.autoIncline) {
-            state.targetInclinePct = THREE.MathUtils.clamp(msg.incline, 0, 15);
-          }
-          if (typeof msg.distance === 'number' && Number.isFinite(msg.distance) && msg.distance > 0) {
-            state.distanceM = Math.max(state.distanceM, msg.distance);
-          }
-          if (typeof msg.time === 'number' && Number.isFinite(msg.time) && msg.time > 0) {
-            state.elapsedS = Math.max(state.elapsedS, msg.time);
-          }
-          if (typeof msg.calories === 'number' && Number.isFinite(msg.calories) && msg.calories > 0) {
-            state.calories = Math.max(state.calories, msg.calories);
-          }
+          if (typeof msg.speed === 'number' && Number.isFinite(msg.speed)) state.actualBeltSpeedKmh = THREE.MathUtils.clamp(msg.speed, 0, 25);
+          if (typeof msg.incline === 'number' && Number.isFinite(msg.incline)) state.actualInclinePct = THREE.MathUtils.clamp(msg.incline, 0, 20);
+          if (typeof msg.distance === 'number' && Number.isFinite(msg.distance) && msg.distance > 0) state.distanceM = Math.max(state.distanceM, msg.distance);
+          if (typeof msg.time === 'number' && Number.isFinite(msg.time) && msg.time > 0) state.elapsedS = Math.max(state.elapsedS, msg.time);
+          if (typeof msg.calories === 'number' && Number.isFinite(msg.calories) && msg.calories > 0) state.calories = Math.max(state.calories, msg.calories);
+          if (typeof msg.hwMaxSpeed === 'number' && Number.isFinite(msg.hwMaxSpeed)) state.hwLimits.maxSpeed = msg.hwMaxSpeed;
+          if (typeof msg.hwMaxIncline === 'number' && Number.isFinite(msg.hwMaxIncline)) state.hwLimits.maxIncline = msg.hwMaxIncline;
+          if (typeof msg.modelName === 'string') state.hwLimits.modelName = msg.modelName;
+          if (typeof msg.source === 'string') state.bridgeSourceType = msg.source;
         });
-
         conn.on('close', () => {
           if (peerConn === conn) {
-            peerConn = null;
-            state.bridgeConnected = false;
+            peerConn = null; state.bridgeConnected = false; state.beltStarted = false;
             $('client-status').innerHTML = 'Status: <strong>Disconnected from phone</strong>';
-            showToast('Phone Bridge disconnected');
             updateConnectionUI();
           }
         });
       });
-
       peer.on('error', (err) => {
         state.bridgeConnected = false;
-        const msg = err?.type === 'peer-unavailable'
-          ? `Room ${code} not found. Check Phone Bridge screen.`
-          : `Connection error: ${err?.type || err?.message || err}`;
+        const msg = err?.type === 'peer-unavailable' ? `Room ${code} not found.` : `Error: ${err?.type || err?.message}`;
         $('client-status').innerHTML = `Status: <strong>${msg}</strong>`;
-        showToast(msg, 4000);
-        updateConnectionUI();
+        showToast(msg, 4000); updateConnectionUI();
       });
     }
 
     function disconnectVRFromPhone() {
-      destroyPeer();
-      state.bridgeRole = 'none';
-      state.bridgeRoomCode = '';
+      destroyPeer(); state.bridgeRole = 'none'; state.bridgeRoomCode = ''; state.beltStarted = false;
       if (!state.bleConnected) state.demoMode = true;
       $('client-status').innerHTML = 'Status: <strong>Not linked</strong>';
       updateConnectionUI();
     }
 
-    function sendCommandToPhone(cmdObj) {
-      if (state.bridgeRole !== 'client' || !peerConn || !peerConn.open) return;
-      try { peerConn.send({ type: 'cmd', ...cmdObj }); } catch {}
+    function sendBridgeCommandThrottled(now, targetSpd, targetInc) {
+      if (state.bridgeRole !== 'client' || !peerConn?.open || !state.beltStarted || state.estopActive) return;
+      if (now - state.lastBridgeCmdMs < BLE_THROTTLE_MS) return;
+
+      const spdChanged = Math.abs(targetSpd - state.lastSentBridgeSpeed) >= BLE_SPEED_EPS;
+      const incChanged = Math.abs(targetInc - state.lastSentBridgeIncline) >= BLE_INCLINE_EPS;
+      if (!spdChanged && !incChanged) return;
+
+      state.lastBridgeCmdMs = now;
+      const payload = { type: 'cmd', level: state.level };
+      if (spdChanged) { payload.speed = targetSpd; state.lastSentBridgeSpeed = targetSpd; }
+      if (incChanged) { payload.incline = targetInc; state.lastSentBridgeIncline = targetInc; }
+      try { peerConn.send(payload); } catch {}
     }
 
     function updateConnectionUI() {
-      const hostBtn = $('btn-host-bridge');
-      const linkBtn = $('btn-link-phone');
-      const demoBtn = $('btn-demo');
-      const st = $('ble-status-text');
-
+      const hostBtn = $('btn-host-bridge'), linkBtn = $('btn-link-phone'), demoBtn = $('btn-demo');
       hostBtn.classList.toggle('connected', state.bridgeRole === 'host' && state.bridgeConnected);
       linkBtn.classList.toggle('connected', state.bridgeRole === 'client' && state.bridgeConnected);
 
       if (state.bridgeRole === 'host') {
         hostBtn.textContent = state.bridgeConnected ? `📱 Bridge Linked (${state.bridgeRoomCode})` : `📱 Bridge Host (${state.bridgeRoomCode})`;
         $('host-ble-status').innerHTML = state.bleConnected
-          ? `Treadmill: <strong>Connected — ${state.bleDeviceName} (${state.bleMode.toUpperCase()})</strong>`
+          ? `Treadmill: <strong>${state.bleDeviceName} (${state.bleMode.toUpperCase()} · max ${state.hwLimits.maxSpeed} km/h, ${state.hwLimits.maxIncline}%)</strong>`
           : 'Treadmill: <strong>Not connected (Simulated slider fallback active)</strong>';
-        st.textContent = state.bridgeConnected ? `Host Bridge (${state.bridgeRoomCode}) -> VR` : `Host Bridge (${state.bridgeRoomCode}) waiting`;
+        $('ble-status-text').textContent = state.bridgeConnected ? `Host Bridge (${state.bridgeRoomCode}) -> VR` : `Host Bridge (${state.bridgeRoomCode}) waiting`;
       } else {
         hostBtn.textContent = '📱 Phone Bridge (Connect Treadmill)';
       }
 
       if (state.bridgeRole === 'client' && state.bridgeConnected) {
         linkBtn.textContent = `🥽 Linked (${state.bridgeRoomCode})`;
-        st.textContent = `Source: Phone Bridge (${state.bridgeRoomCode})`;
+        $('ble-status-text').textContent = `Source: Phone Bridge (${state.bridgeRoomCode} · ${state.bridgeSourceType.toUpperCase()})`;
       } else {
         linkBtn.textContent = '🥽 Link to Phone';
-        if (state.bleConnected) st.textContent = `Source: Direct BLE (${state.bleMode.toUpperCase()})`;
-        else if (state.bridgeRole !== 'host') st.textContent = state.demoMode ? 'Source: Demo Simulator' : 'Source: Disconnected';
+        if (state.bleConnected) $('ble-status-text').textContent = `Source: Direct BLE (${state.bleMode.toUpperCase()})`;
+        else if (state.bridgeRole !== 'host') $('ble-status-text').textContent = state.demoMode ? 'Source: Demo Simulator' : 'Source: Disconnected';
       }
 
+      $('hw-limit-text').textContent = `Limits: ${state.hwLimits.maxSpeed.toFixed(0)} km/h · ${state.hwLimits.maxIncline.toFixed(0)}%`;
       demoBtn.textContent = state.demoMode ? 'Demo On' : 'Demo Off';
       demoBtn.classList.toggle('active', state.demoMode);
       vrConsole.dirty = true;
     }
 
     // =========================================================================
-    // 9. ERGONOMIC CURVED FLOATING VR CONSOLE (+ IN-VR 4-DIGIT KEYPAD)
+    // 9. NON-MIRRORED CURVED FLOATING VR CONSOLE (POSITIVE SCALE, INWARD NORMALS)
     // =========================================================================
     const VR_W = 1536, VR_H = 680;
     const vrConsole = {
@@ -2351,63 +2259,109 @@
       dirty: true,
     };
 
+    // Build an inward-facing curved arc with strictly POSITIVE scale & natural left->right UVs
+    function createInwardCurvedPanelGeo(radius, height, arcAngleRad, segX = 32, segY = 1) {
+      const geo = new THREE.BufferGeometry();
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+
+      const halfArc = arcAngleRad * 0.5;
+      for (let iy = 0; iy <= segY; iy++) {
+        const v = iy / segY;               // 0 bottom -> 1 top
+        const y = (v - 0.5) * height;
+        for (let ix = 0; ix <= segX; ix++) {
+          const u = ix / segX;             // 0 LEFT (-X) -> 1 RIGHT (+X)
+          const angle = -halfArc + u * arcAngleRad;
+          const x = Math.sin(angle) * radius;
+          const z = -Math.cos(angle) * radius;
+          positions.push(x, y, z);
+          // Inward normal facing directly toward runner at origin
+          normals.push(-Math.sin(angle), 0, Math.cos(angle));
+          uvs.push(u, v);
+        }
+      }
+
+      const row = segX + 1;
+      for (let iy = 0; iy < segY; iy++) {
+        for (let ix = 0; ix < segX; ix++) {
+          const a = iy * row + ix;
+          const b = a + 1;
+          const c = a + row;
+          const d = c + 1;
+          // CCW winding when viewed from origin (0,0,0) looking toward -Z (FrontSide visible, NOT mirrored!)
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+
+      geo.setIndex(indices);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      return geo;
+    }
+
     function initVRConsole() {
       vrConsole.canvas.width = VR_W; vrConsole.canvas.height = VR_H;
       vrConsole.ctx = vrConsole.canvas.getContext('2d');
       vrConsole.texture = new THREE.CanvasTexture(vrConsole.canvas);
       vrConsole.texture.colorSpace = THREE.SRGBColorSpace;
+      vrConsole.texture.flipY = true;
       vrConsole.texture.anisotropy = 4;
 
-      const geo = new THREE.CylinderGeometry(2.05, 2.05, 0.72, 32, 1, true, Math.PI - 0.44, 0.88);
-      geo.scale(-1, 1, 1);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-      uv.needsUpdate = true;
+      const panelGeo = createInwardCurvedPanelGeo(1.95, 0.72, 0.90, 36, 2);
+      const panelMat = new THREE.MeshBasicMaterial({
+        map: vrConsole.texture,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.FrontSide,
+      });
 
-      vrConsole.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: vrConsole.texture, transparent: true, opacity: 0.94, side: THREE.DoubleSide }));
-      vrConsole.group.position.set(0, 0.95, 0.48);
-      vrConsole.group.rotation.x = -0.26;
+      vrConsole.mesh = new THREE.Mesh(panelGeo, panelMat);
+      vrConsole.mesh.scale.set(1, 1, 1);
+
+      // Arc center at z = 0.35 - 1.95 = -1.60m in front of runner, comfortably below eye level
+      vrConsole.group.position.set(0, 1.02, 0.35);
+      vrConsole.group.rotation.set(-0.18, 0, 0);
+      vrConsole.group.scale.set(1, 1, 1);
       vrConsole.group.add(vrConsole.mesh);
       vrConsole.group.visible = false;
-      runnerRig.add(vrConsole.group);
+      playerRig.add(vrConsole.group);
 
-      // Main dashboard interactive buttons
+      // Main VR Dashboard Buttons (Level / Worlds / Controls / Link / Stop)
       const main = [];
       WORLDS.forEach((w, i) => main.push({
-        x: 48 + (i % 5) * 204, y: 194 + Math.floor(i / 5) * 66, w: 190, h: 54,
+        x: 48 + (i % 5) * 204, y: 194 + Math.floor(i / 5) * 64, w: 190, h: 52,
         label: w.short, kind: 'world', idx: i, action: () => loadWorld(i),
       }));
       main.push(
-        { x: 48, y: 344, w: 120, h: 66, label: 'SPD −', kind: 'ctrl', action: () => nudgeSpeed(-0.5) },
-        { x: 180, y: 344, w: 120, h: 66, label: 'SPD +', kind: 'ctrl', action: () => nudgeSpeed(0.5) },
-        { x: 328, y: 344, w: 120, h: 66, label: 'INC −', kind: 'ctrl', action: () => nudgeIncline(-1) },
-        { x: 460, y: 344, w: 120, h: 66, label: 'INC +', kind: 'ctrl', action: () => nudgeIncline(1) },
-        { x: 608, y: 344, w: 230, h: 66, label: 'AUTO-INC', kind: 'toggle-auto', action: () => toggleAutoIncline() },
-        { x: 856, y: 344, w: 198, h: 66, label: 'DEMO', kind: 'toggle-demo', action: () => toggleDemoMode() },
+        { x: 48, y: 340, w: 204, h: 72, label: '− 1 LEVEL', kind: 'lvl', action: () => changeLevel(-1) },
+        { x: 264, y: 340, w: 204, h: 72, label: '+ 1 LEVEL', kind: 'lvl', action: () => changeLevel(1) },
+        { x: 486, y: 340, w: 280, h: 72, label: 'AUTO-TERRAIN', kind: 'toggle-terrain', action: () => toggleAutoTerrain() },
+        { x: 782, y: 340, w: 272, h: 72, label: 'DEMO', kind: 'toggle-demo', action: () => toggleDemoMode() },
 
-        { x: 48, y: 440, w: 132, h: 72, label: 'PREV', kind: 'ctrl', action: () => nextMusicTrack(-1) },
-        { x: 192, y: 440, w: 170, h: 72, label: 'PLAY/PAUSE', kind: 'music-play', action: () => toggleMusicPlay() },
-        { x: 374, y: 440, w: 132, h: 72, label: 'NEXT', kind: 'ctrl', action: () => nextMusicTrack(1) },
-        { x: 522, y: 440, w: 256, h: 72, label: 'PASSTHROUGH', kind: 'toggle-mr', action: () => togglePassthrough() },
-        { x: 794, y: 440, w: 260, h: 72, label: 'LINK PHONE', kind: 'toggle-link', action: () => {
+        { x: 48, y: 432, w: 132, h: 72, label: 'PREV', kind: 'ctrl', action: () => nextMusicTrack(-1) },
+        { x: 192, y: 432, w: 170, h: 72, label: 'PLAY/PAUSE', kind: 'music-play', action: () => toggleMusicPlay() },
+        { x: 374, y: 432, w: 132, h: 72, label: 'NEXT', kind: 'ctrl', action: () => nextMusicTrack(1) },
+        { x: 522, y: 432, w: 256, h: 72, label: 'PASSTHROUGH', kind: 'toggle-mr', action: () => togglePassthrough() },
+        { x: 794, y: 432, w: 260, h: 72, label: 'LINK PHONE', kind: 'toggle-link', action: () => {
           state.vrKeypadOpen = true;
           state.vrCodeBuffer = state.bridgeRoomCode || '';
           vrConsole.hoveredIdx = -1;
           vrConsole.dirty = true;
         }},
 
-        { x: 1110, y: 194, w: 378, h: 210, label: 'STOP / 0%', kind: 'estop', action: () => triggerEmergencyStop() },
-        { x: 1110, y: 422, w: 378, h: 90, label: 'EXIT VR', kind: 'ctrl', action: () => exitXR() }
+        { x: 1110, y: 194, w: 378, h: 206, label: 'STOP / 0%', kind: 'estop', action: () => triggerEmergencyStop() },
+        { x: 1110, y: 416, w: 378, h: 88, label: 'EXIT VR', kind: 'ctrl', action: () => exitXR() }
       );
       vrConsole.mainButtons = main;
 
-      // In-VR 4-digit Numeric Keypad for linking to Phone Bridge without removing headset
+      // In-VR Numeric Keypad
       const kp = [];
-      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'DEL'];
-      keys.forEach((k, i) => {
-        const col = i % 3, row = Math.floor(i / 3);
+      ['1','2','3','4','5','6','7','8','9','CLR','0','DEL'].forEach((k, i) => {
         kp.push({
-          x: 520 + col * 172, y: 168 + row * 94, w: 156, h: 80, label: k, kind: 'key',
+          x: 520 + (i % 3) * 172, y: 168 + Math.floor(i / 3) * 94, w: 156, h: 80, label: k, kind: 'key',
           action: () => {
             if (k === 'CLR') state.vrCodeBuffer = '';
             else if (k === 'DEL') state.vrCodeBuffer = state.vrCodeBuffer.slice(0, -1);
@@ -2438,69 +2392,56 @@
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'; ctx.stroke();
 
       if (state.vrKeypadOpen) {
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 46px sans-serif';
-        ctx.fillText('Link to Phone Bridge', 72, 108);
-        ctx.fillStyle = '#94a3b8'; ctx.font = '500 24px sans-serif';
-        ctx.fillText('Enter the 4-digit code shown on your phone', 72, 148);
-
-        // Display entered code
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 46px sans-serif'; ctx.fillText('Link to Phone Bridge', 72, 108);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '500 24px sans-serif'; ctx.fillText('Enter the 4-digit code shown on your phone', 72, 148);
         ctx.fillStyle = '#060a10'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
         roundRectSafe(ctx, 72, 198, 396, 150, 18); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 92px monospace';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 92px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(state.vrCodeBuffer.padEnd(4, '•'), 270, 274);
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-
-        const stText = state.bridgeRole === 'client' && state.bridgeConnected
-          ? `Linked: Room ${state.bridgeRoomCode}`
-          : 'Not linked yet';
-        ctx.fillStyle = state.bridgeConnected ? '#34d399' : '#94a3b8';
-        ctx.font = '600 26px sans-serif';
-        ctx.fillText(stText, 72, 412);
+        ctx.fillStyle = state.bridgeConnected ? '#34d399' : '#94a3b8'; ctx.font = '600 26px sans-serif';
+        ctx.fillText(state.bridgeRole === 'client' && state.bridgeConnected ? `Linked: Room ${state.bridgeRoomCode}` : 'Not linked yet', 72, 412);
 
         vrConsole.keypadButtons.forEach((b, idx) => {
           const hov = idx === vrConsole.hoveredIdx;
           let fill = b.kind === 'kp-connect' ? '#0284c7' : 'rgba(30, 41, 59, 0.94)';
-          let stroke = hov ? '#7dd3fc' : 'rgba(148, 163, 184, 0.35)';
           if (hov && b.kind !== 'kp-connect') fill = 'rgba(56, 189, 248, 0.28)';
-          ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = hov ? 4 : 2;
+          ctx.fillStyle = fill; ctx.strokeStyle = hov ? '#7dd3fc' : 'rgba(148, 163, 184, 0.35)'; ctx.lineWidth = hov ? 4 : 2;
           roundRectSafe(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#ffffff'; ctx.font = b.kind === 'key' ? 'bold 34px monospace' : 'bold 28px sans-serif';
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5);
           ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         });
-
-        vrConsole.texture.needsUpdate = true;
-        vrConsole.dirty = false;
-        return;
+        vrConsole.texture.needsUpdate = true; vrConsole.dirty = false; return;
       }
 
-      // Main telemetry header
+      // Required clear telemetry header
       const metrics = [
-        { k: 'SPEED', v: state.currentSpeedKmh.toFixed(1), u: 'km/h' },
-        { k: 'INCLINE', v: state.currentInclinePct.toFixed(1), u: '%' },
-        { k: 'PACE', v: formatPace(state.currentSpeedKmh), u: 'min/km' },
+        { k: 'LEVEL (STUPEŇ)', v: String(state.level), u: '' },
+        { k: 'TERRAIN SLOPE', v: state.terrainSlopePct.toFixed(1), u: '%' },
+        { k: 'TARGET SPEED', v: state.targetSpeedKmh.toFixed(1), u: 'km/h' },
+        { k: 'ACTUAL BELT', v: state.actualBeltSpeedKmh.toFixed(1), u: 'km/h' },
         { k: 'DISTANCE', v: (state.distanceM / 1000).toFixed(2), u: 'km' },
         { k: 'TIME', v: formatTime(state.elapsedS), u: '' },
-        { k: 'CALORIES', v: String(Math.round(state.calories)), u: 'kcal' },
       ];
       metrics.forEach((m, i) => {
         const mx = 52 + i * 242;
-        ctx.fillStyle = '#94a3b8'; ctx.font = '600 22px sans-serif'; ctx.fillText(m.k, mx, 74);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 58px monospace'; ctx.fillText(m.v, mx, 136);
-        const valW = ctx.measureText(m.v).width;
-        if (m.u) { ctx.fillStyle = '#38bdf8'; ctx.font = '600 20px sans-serif'; ctx.fillText(m.u, mx + valW + 8, 134); }
+        ctx.fillStyle = '#94a3b8'; ctx.font = '600 20px sans-serif'; ctx.fillText(m.k, mx, 74);
+        ctx.fillStyle = (i === 0 || i === 2) ? '#7dd3fc' : '#ffffff';
+        ctx.font = 'bold 56px monospace'; ctx.fillText(m.v, mx, 134);
+        const w = ctx.measureText(m.v).width;
+        if (m.u) { ctx.fillStyle = '#94a3b8'; ctx.font = '600 18px sans-serif'; ctx.fillText(m.u, mx + w + 8, 132); }
       });
 
       ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(48, 166); ctx.lineTo(VR_W - 48, 166); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(48, 164); ctx.lineTo(VR_W - 48, 164); ctx.stroke();
 
       vrConsole.mainButtons.forEach((b, idx) => {
         const hov = idx === vrConsole.hoveredIdx;
         let fill = 'rgba(30, 41, 59, 0.92)', stroke = 'rgba(148, 163, 184, 0.35)', label = b.label;
         if (b.kind === 'world' && b.idx === state.worldIndex) { fill = 'rgba(14, 165, 233, 0.35)'; stroke = '#38bdf8'; }
-        else if (b.kind === 'toggle-auto') { label = `AUTO-INC: ${state.autoIncline ? 'ON' : 'OFF'}`; if (state.autoIncline) { fill = 'rgba(16,185,129,0.3)'; stroke = '#34d399'; } }
+        else if (b.kind === 'lvl') { fill = 'rgba(14, 165, 233, 0.24)'; stroke = '#38bdf8'; }
+        else if (b.kind === 'toggle-terrain') { label = `TERRAIN: ${state.autoTerrain ? 'ON' : 'OFF'}`; if (state.autoTerrain) { fill = 'rgba(16,185,129,0.3)'; stroke = '#34d399'; } }
         else if (b.kind === 'toggle-demo') { label = `DEMO: ${state.demoMode ? 'ON' : 'OFF'}`; if (state.demoMode) { fill = 'rgba(14,165,233,0.3)'; stroke = '#38bdf8'; } }
         else if (b.kind === 'toggle-mr') { label = `MR PASS: ${state.passthrough ? 'ON' : 'OFF'}`; if (state.passthrough) { fill = 'rgba(245,158,11,0.3)'; stroke = '#fbbf24'; } }
         else if (b.kind === 'toggle-link') {
@@ -2509,86 +2450,162 @@
         }
         else if (b.kind === 'music-play') label = state.musicPlaying ? 'PAUSE MUSIC' : 'PLAY MUSIC';
         else if (b.kind === 'estop') { fill = hov ? '#ef4444' : '#b91c1c'; stroke = '#fca5a5'; }
-        if (hov && b.kind !== 'estop') { fill = 'rgba(56, 189, 248, 0.28)'; stroke = '#7dd3fc'; }
+        if (hov && b.kind !== 'estop') { fill = 'rgba(56, 189, 248, 0.32)'; stroke = '#e0f2fe'; }
 
         ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = hov ? 4 : 2;
         roundRectSafe(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#f8fafc'; ctx.font = b.kind === 'estop' ? 'bold 54px sans-serif' : '600 22px sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(label, b.x + b.w * 0.5, b.y + b.h * 0.5);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x + b.w * 0.5, b.y + b.h * 0.5);
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       });
 
-      ctx.fillStyle = '#94a3b8'; ctx.font = '500 23px sans-serif';
-      const srcStr = state.bridgeRole === 'client' && state.bridgeConnected
-        ? `Phone Bridge: Room ${state.bridgeRoomCode}`
-        : state.bleConnected ? `BLE: ${state.bleDeviceName}` : 'Source: Simulator Mode';
-      const trStr = state.musicTracks.length ? `Music: ${state.musicTracks[state.musicIndex].name}` : 'Music: Ready';
-      ctx.fillText(`${WORLDS[state.worldIndex].name}  ·  Grade: ${state.trackGradePct.toFixed(1)}%  ·  ${srcStr}  ·  ${trStr}`, 52, 608);
+      const safetyMsg = state.demoMode
+        ? 'Demo Simulator'
+        : state.beltStarted ? 'Auto-Terrain Active' : 'Press START on Treadmill (belt > 0)';
+      ctx.fillStyle = state.beltStarted || state.demoMode ? '#94a3b8' : '#fbbf24';
+      ctx.font = '500 23px sans-serif';
+      ctx.fillText(`${WORLDS[state.worldIndex].name}  ·  ${safetyMsg}  ·  Incline: ${state.actualInclinePct.toFixed(1)}%  ·  Limits: ${state.hwLimits.maxSpeed} km/h / ${state.hwLimits.maxIncline}%`, 52, 594);
+
       vrConsole.texture.needsUpdate = true;
       vrConsole.dirty = false;
     }
 
     initVRConsole();
 
-    // WebXR Controller Rays & Hand-Tracking Pinch Gestures
-    const xrRaycaster = new THREE.Raycaster(), xrPointers = [];
-    const reticle = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    reticle.visible = false; runnerRig.add(reticle);
+    // =========================================================================
+    // 10. ACCURATE 1:1 WEBXR CONTROLLER LASER AIMING & HAND-TRACKING PINCH
+    // =========================================================================
+    const xrRaycaster = new THREE.Raycaster();
+    const xrPointers = [];
+    const reticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.008, 0.017, 20),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    reticle.visible = false;
+    playerRig.add(reticle);
 
-    for (let i = 0; i < 2; i++) {
-      const ctrl = renderer.xr.getController(i);
-      ctrl.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2.5)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })));
-      runnerRig.add(ctrl);
-      const hand = renderer.xr.getHand(i); runnerRig.add(hand);
-      const entry = { ctrl, hand, wasPinching: false };
-      ctrl.addEventListener('selectstart', () => triggerXRPointerClick(entry));
+    function setupController(index) {
+      const ctrl = renderer.xr.getController(index);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -2.5),
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.name = 'laser';
+      ctrl.add(line);
+      playerRig.add(ctrl);
+
+      const hand = renderer.xr.getHand(index);
+      playerRig.add(hand);
+
+      const entry = { ctrl, hand, line, lineMat, wasPinching: false, pressing: false };
+
+      ctrl.addEventListener('selectstart', () => {
+        entry.pressing = true;
+        entry.lineMat.color.setHex(0x34d399);
+        handleControllerSelect(entry);
+      });
+      ctrl.addEventListener('selectend', () => {
+        entry.pressing = false;
+        entry.lineMat.color.setHex(0x38bdf8);
+      });
+      ctrl.addEventListener('connected', (e) => { entry.line.visible = true; });
+      ctrl.addEventListener('disconnected', () => { entry.line.visible = false; });
+
       xrPointers.push(entry);
     }
+    setupController(0);
+    setupController(1);
 
-    function hitTestVRConsole(origin, dir) {
-      if (!vrConsole.group.visible || !vrConsole.mesh) return null;
-      xrRaycaster.set(origin, dir);
-      const hits = xrRaycaster.intersectObject(vrConsole.mesh, false);
-      if (!hits.length || !hits[0].uv) return null;
-      const cx = hits[0].uv.x * VR_W, cy = (1 - hits[0].uv.y) * VR_H;
-      const btns = activeVRButtons();
-      for (let i = 0; i < btns.length; i++) {
-        const b = btns[i];
-        if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) return { idx: i, point: hits[0].point };
-      }
-      return { idx: -1, point: hits[0].point };
+    function getControllerRay(ctrl, rayOut) {
+      ctrl.updateMatrixWorld(true);
+      _tempMat4.identity().extractRotation(ctrl.matrixWorld);
+      rayOut.origin.setFromMatrixPosition(ctrl.matrixWorld);
+      rayOut.direction.set(0, 0, -1).applyMatrix4(_tempMat4).normalize();
     }
 
-    function triggerXRPointerClick(entry) {
-      entry.ctrl.getWorldPosition(_v3); entry.ctrl.getWorldDirection(_v3b).negate();
-      const res = hitTestVRConsole(_v3, _v3b);
+    function intersectVRPanel(ray) {
+      if (!vrConsole.group.visible || !vrConsole.mesh) return null;
+      vrConsole.group.updateMatrixWorld(true);
+      xrRaycaster.ray.copy(ray);
+      const hits = xrRaycaster.intersectObject(vrConsole.mesh, false);
+      if (!hits.length || !hits[0].uv) return null;
+      const hit = hits[0];
+      const cx = hit.uv.x * VR_W;
+      const cy = (1 - hit.uv.y) * VR_H;
       const btns = activeVRButtons();
-      if (res && res.idx >= 0 && btns[res.idx]) { btns[res.idx].action(); vrConsole.dirty = true; }
+      let idx = -1;
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
+        if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) { idx = i; break; }
+      }
+      return { idx, point: hit.point, distance: hit.distance, normal: hit.face ? hit.face.normal.clone().transformDirection(vrConsole.mesh.matrixWorld) : null };
+    }
+
+    function handleControllerSelect(entry) {
+      getControllerRay(entry.ctrl, xrRaycaster.ray);
+      const res = intersectVRPanel(xrRaycaster.ray);
+      const btns = activeVRButtons();
+      if (res && res.idx >= 0 && btns[res.idx]) {
+        btns[res.idx].action();
+        vrConsole.dirty = true;
+      }
     }
 
     function updateXRPointers() {
       if (!state.xrSession) { reticle.visible = false; return; }
-      let hitPt = null, hovered = -1;
+      let bestHit = null;
+      let hovered = -1;
+
       for (const p of xrPointers) {
+        // Hand-tracking pinch with hysteresis (2.4cm press, 3.6cm release)
         if (p.hand?.joints?.['index-finger-tip'] && p.hand.joints['thumb-tip']) {
           p.hand.joints['index-finger-tip'].getWorldPosition(_v3);
           p.hand.joints['thumb-tip'].getWorldPosition(_v3b);
-          const pinching = _v3.distanceTo(_v3b) < 0.025;
-          if (pinching && !p.wasPinching) triggerXRPointerClick(p);
-          p.wasPinching = pinching;
+          const dist = _v3.distanceTo(_v3b);
+          const pinch = p.wasPinching ? dist < 0.036 : dist < 0.024;
+          if (pinch && !p.wasPinching) handleControllerSelect(p);
+          p.wasPinching = pinch;
         }
-        p.ctrl.getWorldPosition(_v3); p.ctrl.getWorldDirection(_v3b).negate();
-        const res = hitTestVRConsole(_v3, _v3b);
-        if (res) { hitPt = res.point; if (res.idx >= 0) hovered = res.idx; }
+
+        getControllerRay(p.ctrl, xrRaycaster.ray);
+        const res = intersectVRPanel(xrRaycaster.ray);
+        const posAttr = p.line.geometry.attributes.position;
+        if (res) {
+          // Stop laser ray 1:1 right at the cursor reticle hit point!
+          posAttr.setXYZ(1, 0, 0, -res.distance);
+          posAttr.needsUpdate = true;
+          if (!bestHit || res.distance < bestHit.distance) {
+            bestHit = res;
+            if (res.idx >= 0) hovered = res.idx;
+          }
+        } else {
+          posAttr.setXYZ(1, 0, 0, -2.5);
+          posAttr.needsUpdate = true;
+        }
       }
-      if (hovered !== vrConsole.hoveredIdx) { vrConsole.hoveredIdx = hovered; vrConsole.dirty = true; }
-      if (hitPt) { reticle.visible = true; runnerRig.worldToLocal(_v3c.copy(hitPt)); reticle.position.copy(_v3c); }
-      else reticle.visible = false;
+
+      if (hovered !== vrConsole.hoveredIdx) {
+        vrConsole.hoveredIdx = hovered;
+        vrConsole.dirty = true;
+      }
+
+      if (bestHit) {
+        reticle.visible = true;
+        playerRig.worldToLocal(_v3c.copy(bestHit.point));
+        reticle.position.copy(_v3c);
+        if (bestHit.normal) {
+          reticle.lookAt(_v3c.copy(bestHit.point).add(bestHit.normal));
+        }
+        reticle.material.color.setHex(hovered >= 0 ? 0x34d399 : 0x38bdf8);
+      } else {
+        reticle.visible = false;
+      }
     }
 
     async function startXR(preferAR = false) {
-      if (!navigator.xr) { showToast('WebXR is unavailable here. Open on Meta Quest 3 Browser.', 4000); return; }
+      if (!navigator.xr) { showToast('WebXR unavailable here. Open on Meta Quest 3 Browser.', 4000); return; }
       if (state.xrSession) { await state.xrSession.end(); return; }
       const mode = preferAR ? 'immersive-ar' : 'immersive-vr';
       try {
@@ -2596,11 +2613,12 @@
         const session = await navigator.xr.requestSession(finalMode, { optionalFeatures: ['local-floor', 'hand-tracking', 'bounded-floor'] });
         state.xrSession = session; state.xrMode = finalMode === 'immersive-ar' ? 'ar' : 'vr';
         state.passthrough = (state.xrMode === 'ar');
-        renderer.xr.setSession(session); vrConsole.group.visible = true; applyPassthroughVisibility();
+        renderer.xr.setSession(session);
+        vrConsole.group.visible = true;
+        applyPassthroughVisibility();
         $('btn-enter-vr').textContent = 'Exit VR';
         session.addEventListener('end', () => {
-          state.xrSession = null; state.xrMode = null; state.passthrough = false;
-          state.vrKeypadOpen = false;
+          state.xrSession = null; state.xrMode = null; state.passthrough = false; state.vrKeypadOpen = false;
           vrConsole.group.visible = false; applyPassthroughVisibility(); $('btn-enter-vr').textContent = 'Enter VR';
         });
         audioEngine.init();
@@ -2614,55 +2632,26 @@
     } else $('lbl-xr-support').textContent = 'Desktop Preview';
 
     // =========================================================================
-    // 10. SHARED CONTROL ACTIONS & UI BINDINGS
+    // 11. LEVEL ("STUPEŇ"), TERRAIN, SAFETY & UI BINDINGS
     // =========================================================================
-    function setTargetSpeed(kmh) {
-      state.estopActive = false; $('estop-banner').classList.remove('visible');
-      state.targetSpeedKmh = THREE.MathUtils.clamp(kmh, 0, 20);
-      $('slider-speed').value = state.targetSpeedKmh; $('lbl-speed-slider').textContent = `${state.targetSpeedKmh.toFixed(1)} km/h`;
-      if (state.bleConnected) sendBleSpeed(state.targetSpeedKmh);
-      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ speed: state.targetSpeedKmh });
-      vrConsole.dirty = true;
-    }
-    const nudgeSpeed = (d) => setTargetSpeed(state.targetSpeedKmh + d);
-
-    function setTargetIncline(pct, manual = true) {
-      if (manual && state.autoIncline) {
-        state.autoIncline = false;
-        $('btn-auto-incline').textContent = 'Auto-Incline: OFF';
-        $('btn-auto-incline').classList.remove('active');
-      }
-      state.targetInclinePct = THREE.MathUtils.clamp(pct, 0, 15);
-      $('slider-incline').value = state.targetInclinePct; $('lbl-incline-slider').textContent = `${state.targetInclinePct.toFixed(1)} %`;
-      if (state.bleConnected) sendBleIncline(state.targetInclinePct);
-      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ incline: state.targetInclinePct });
-      vrConsole.dirty = true;
-    }
-    const nudgeIncline = (d) => setTargetIncline(state.targetInclinePct + d, true);
-
-    async function triggerEmergencyStop() {
-      state.estopActive = true; state.autoIncline = false;
-      state.targetSpeedKmh = 0; state.targetInclinePct = 0;
-      $('slider-speed').value = 0; $('slider-incline').value = 0;
-      $('lbl-speed-slider').textContent = '0.0 km/h'; $('lbl-incline-slider').textContent = '0.0 %';
-      $('btn-auto-incline').textContent = 'Auto-Incline: OFF'; $('btn-auto-incline').classList.remove('active');
-      $('estop-banner').classList.add('visible');
-      if (state.bleConnected) await sendBleStop();
-      if (state.bridgeRole === 'client' && state.bridgeConnected) sendCommandToPhone({ estop: true });
-      showToast('EMERGENCY STOP: Speed 0.0 km/h · Incline 0.0%', 4000);
+    function changeLevel(delta) {
+      state.level = THREE.MathUtils.clamp(state.level + delta, MIN_LEVEL, MAX_LEVEL);
+      const base = clampSpeedHW(BASE_LEVEL1_SPEED + (state.level - 1) * LEVEL_SPEED_STEP);
+      $('lbl-level-val').textContent = `Level ${state.level} (Base ${base.toFixed(1)} km/h)`;
+      $('host-lvl-display').textContent = `Level: ${state.level}`;
+      showToast(`Difficulty Level ${state.level} (Base ${base.toFixed(1)} km/h)`);
       vrConsole.dirty = true;
     }
 
-    function toggleAutoIncline() {
-      state.autoIncline = !state.autoIncline;
-      $('btn-auto-incline').textContent = `Auto-Incline: ${state.autoIncline ? 'ON' : 'OFF'}`;
-      $('btn-auto-incline').classList.toggle('active', state.autoIncline);
+    function toggleAutoTerrain() {
+      state.autoTerrain = !state.autoTerrain;
+      $('btn-auto-terrain').textContent = `Auto-Terrain: ${state.autoTerrain ? 'ON' : 'OFF'}`;
+      $('btn-auto-terrain').classList.toggle('ok', state.autoTerrain);
       vrConsole.dirty = true;
     }
 
     function toggleDemoMode() {
       state.demoMode = !state.demoMode;
-      if (state.demoMode) state.targetSpeedKmh = parseFloat($('slider-speed').value) || 7.5;
       updateConnectionUI();
     }
 
@@ -2671,7 +2660,21 @@
       applyPassthroughVisibility();
     }
 
-    // Build 10-world switcher buttons
+    async function triggerEmergencyStop() {
+      state.estopActive = true; state.beltStarted = false;
+      state.targetSpeedKmh = 0; state.targetInclinePct = 0; state.actualBeltSpeedKmh = 0;
+      $('slider-speed').value = 0; $('slider-incline').value = 0;
+      $('lbl-speed-slider').textContent = '0.0 km/h'; $('lbl-incline-slider').textContent = '0.0 %';
+      $('estop-banner').classList.add('visible');
+      if (state.bleConnected) await sendBleEmergencyStop();
+      if (state.bridgeRole === 'client' && state.bridgeConnected) {
+        try { peerConn.send({ type: 'cmd', estop: true }); } catch {}
+      }
+      showToast('EMERGENCY STOP: Speed 0.0 km/h · Incline 0.0%', 4000);
+      vrConsole.dirty = true;
+    }
+
+    // Build 10-world switcher
     const worldsGrid = $('worlds-grid');
     WORLDS.forEach((w, idx) => {
       const btn = document.createElement('button');
@@ -2681,13 +2684,11 @@
       worldsGrid.appendChild(btn);
     });
 
-    // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${btn.dataset.tab}`));
     }));
 
-    // Collapsible dock
     const dockWrapper = $('dock-wrapper'), dockHandle = $('dock-handle');
     function toggleDock() {
       const collapsed = dockWrapper.classList.toggle('collapsed');
@@ -2701,45 +2702,35 @@
       if (e.key === ' ') triggerEmergencyStop();
     });
 
-    // Top bar actions
-    $('btn-host-bridge').addEventListener('click', () => {
-      $('modal-host').classList.add('open');
-      if (state.bridgeRole !== 'host') startPhoneBridgeHost();
-    });
+    // Top bar & Modals
+    $('btn-host-bridge').addEventListener('click', () => { $('modal-host').classList.add('open'); if (state.bridgeRole !== 'host') startPhoneBridgeHost(); });
     $('btn-close-host').addEventListener('click', () => $('modal-host').classList.remove('open'));
     $('btn-host-new-code').addEventListener('click', () => startPhoneBridgeHost());
     $('btn-host-stop').addEventListener('click', () => { stopPhoneBridgeHost(); $('modal-host').classList.remove('open'); });
     $('btn-host-ble').addEventListener('click', () => connectDomyosBLE());
+    $('host-lvl-down').addEventListener('click', () => changeLevel(-1));
+    $('host-lvl-up').addEventListener('click', () => changeLevel(1));
     $('host-sim-spd').addEventListener('input', (e) => {
       const v = parseFloat(e.target.value);
       $('host-sim-spd-lbl').textContent = `${v.toFixed(1)} km/h`;
-      if (!state.bleConnected) { state.targetSpeedKmh = v; streamTelemetryToVR(); }
+      if (!state.bleConnected) { state.actualBeltSpeedKmh = v; streamTelemetryToVR(); }
     });
     $('host-sim-inc').addEventListener('input', (e) => {
       const v = parseFloat(e.target.value);
       $('host-sim-inc-lbl').textContent = `${v.toFixed(1)} %`;
-      if (!state.bleConnected) { state.targetInclinePct = v; streamTelemetryToVR(); }
+      if (!state.bleConnected) { state.actualInclinePct = v; streamTelemetryToVR(); }
     });
 
-    $('btn-link-phone').addEventListener('click', () => {
-      $('modal-client').classList.add('open');
-      setTimeout(() => $('client-code-input').focus(), 60);
-    });
+    $('btn-link-phone').addEventListener('click', () => { $('modal-client').classList.add('open'); setTimeout(() => $('client-code-input').focus(), 60); });
     $('btn-close-client').addEventListener('click', () => $('modal-client').classList.remove('open'));
     $('client-keypad').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-key]');
-      if (!b) return;
-      const inp = $('client-code-input');
-      const k = b.dataset.key;
-      if (k === 'clear') inp.value = '';
-      else if (k === 'del') inp.value = inp.value.slice(0, -1);
-      else if (inp.value.length < 4) inp.value += k;
+      const b = e.target.closest('button[data-key]'); if (!b) return;
+      const inp = $('client-code-input'), k = b.dataset.key;
+      if (k === 'clear') inp.value = ''; else if (k === 'del') inp.value = inp.value.slice(0, -1); else if (inp.value.length < 4) inp.value += k;
     });
     $('btn-client-connect').addEventListener('click', () => connectVRToPhone($('client-code-input').value));
     $('btn-client-disconnect').addEventListener('click', disconnectVRFromPhone);
-    $('client-code-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') connectVRToPhone(e.target.value);
-    });
+    $('client-code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectVRToPhone(e.target.value); });
 
     $('btn-demo').addEventListener('click', toggleDemoMode);
     $('btn-passthrough').addEventListener('click', togglePassthrough);
@@ -2747,18 +2738,23 @@
     $('btn-estop').addEventListener('click', triggerEmergencyStop);
     $('btn-estop-clear').addEventListener('click', () => { state.estopActive = false; $('estop-banner').classList.remove('visible'); });
 
+    $('btn-lvl-down').addEventListener('click', () => changeLevel(-1));
+    $('btn-lvl-up').addEventListener('click', () => changeLevel(1));
+    $('btn-auto-terrain').addEventListener('click', toggleAutoTerrain);
     $('btn-ble-direct').addEventListener('click', () => connectDomyosBLE());
     $('btn-ble-disconnect').addEventListener('click', () => { disconnectBLE(); disconnectVRFromPhone(); });
-    $('slider-speed').addEventListener('input', (e) => setTargetSpeed(parseFloat(e.target.value)));
-    $('slider-incline').addEventListener('input', (e) => setTargetIncline(parseFloat(e.target.value), true));
-    $('btn-spd-down').addEventListener('click', () => nudgeSpeed(-0.5));
-    $('btn-spd-up').addEventListener('click', () => nudgeSpeed(0.5));
-    $('btn-spd-walk').addEventListener('click', () => setTargetSpeed(4.5));
-    $('btn-spd-jog').addEventListener('click', () => setTargetSpeed(9.0));
-    $('btn-inc-down').addEventListener('click', () => nudgeIncline(-1));
-    $('btn-inc-up').addEventListener('click', () => nudgeIncline(1));
-    $('btn-auto-incline').addEventListener('click', toggleAutoIncline);
     $('btn-reset-stats').addEventListener('click', () => { state.distanceM = 0; state.elapsedS = 0; state.calories = 0; vrConsole.dirty = true; });
+    $('slider-speed').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      $('lbl-speed-slider').textContent = `${v.toFixed(1)} km/h`;
+      if (state.demoMode) state.actualBeltSpeedKmh = v;
+    });
+    $('slider-incline').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      $('lbl-incline-slider').textContent = `${v.toFixed(1)} %`;
+      state.actualInclinePct = v;
+      if (state.bleConnected && state.beltStarted) writeBleInclineImmediate(v);
+    });
 
     $('music-file-input').addEventListener('change', (e) => loadMusicFiles(e.target.files));
     $('btn-music-prev').addEventListener('click', () => nextMusicTrack(-1));
@@ -2769,17 +2765,14 @@
     $('btn-amb-toggle').addEventListener('click', () => { audioEngine.init(); state.ambienceOn = !state.ambienceOn; audioEngine.setAmbienceVolume(state.ambienceVol); $('btn-amb-toggle').textContent = `Ambience: ${state.ambienceOn ? 'ON' : 'OFF'}`; $('btn-amb-toggle').classList.toggle('active', state.ambienceOn); });
 
     renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
     // =========================================================================
-    // 11. MAIN HIGH-FRAMERATE LOOP (90Hz/120Hz WebXR + Software-WebGL Pacing)
+    // 12. MAIN HIGH-FRAMERATE LOOP (90Hz/120Hz WebXR + Safety & Throttled Control)
     // =========================================================================
     loadWorld(0);
     updateConnectionUI();
+    state.actualBeltSpeedKmh = parseFloat($('slider-speed').value) || 7.5;
     let prevTime = performance.now(), hudAccum = 0;
 
     function stepSimulation(now) {
@@ -2790,42 +2783,53 @@
 
       if (!state.xrSession) { _euler.set(lookPitch, lookYaw, 0, 'YXZ'); camera.quaternion.setFromEuler(_euler); }
 
-      const activeInput = state.estopActive ? 0 : (
-        state.demoMode || state.bleConnected || (state.bridgeRole === 'client' && state.bridgeConnected) || state.bridgeRole === 'host'
-          ? state.targetSpeedKmh : 0
+      const isPhysical = state.bleConnected || (state.bridgeRole === 'client' && state.bridgeConnected);
+
+      // Manual Start Safety Detection:
+      // On real hardware (BLE or Phone Bridge), wait until reported belt speed > 0!
+      if (isPhysical) {
+        if (state.actualBeltSpeedKmh > 0.05) {
+          state.beltStarted = true;
+          state.beltZeroSinceMs = 0;
+        } else if (state.beltStarted) {
+          if (!state.beltZeroSinceMs) state.beltZeroSinceMs = now;
+          else if (now - state.beltZeroSinceMs > 3000) state.beltStarted = false;
+        }
+      } else {
+        state.beltStarted = false;
+      }
+
+      // Compute look-ahead terrain slope (14m ahead) & adaptive target pace
+      const w = WORLDS[state.worldIndex];
+      const rawSlope = ((w.elevation(state.worldZ + 14) - w.elevation(state.worldZ)) / 14) * 100;
+      state.terrainSlopePct = THREE.MathUtils.clamp(rawSlope, -8, 15);
+
+      if (state.autoTerrain && !state.estopActive) {
+        const adapted = computeTerrainTargets(state.terrainSlopePct);
+        state.targetSpeedKmh = adapted.speed;
+        state.targetInclinePct = adapted.incline;
+
+        if (isPhysical && state.beltStarted) {
+          if (state.bleConnected) sendBleThrottled(now, state.targetSpeedKmh, state.targetInclinePct);
+          if (state.bridgeRole === 'client' && state.bridgeConnected) sendBridgeCommandThrottled(now, state.targetSpeedKmh, state.targetInclinePct);
+        }
+      }
+
+      // Smooth motion speed: uses actual reported belt speed when linked, else demo slider
+      const desiredVisualSpd = state.estopActive ? 0 : (
+        isPhysical ? state.actualBeltSpeedKmh : (state.demoMode ? (parseFloat($('slider-speed').value) || 0) : 0)
       );
-      state.currentSpeedKmh = THREE.MathUtils.damp(state.currentSpeedKmh, activeInput, 2.8, dt);
-      const spdMps = state.currentSpeedKmh / 3.6;
+      if (!isPhysical && state.demoMode && !state.estopActive) state.actualBeltSpeedKmh = desiredVisualSpd;
+
+      state.visualSpeedKmh = THREE.MathUtils.damp(state.visualSpeedKmh, desiredVisualSpd, 2.8, dt);
+      const spdMps = state.visualSpeedKmh / 3.6;
       state.worldZ += spdMps * dt;
 
-      if (spdMps > 0.1) {
+      if (spdMps > 0.1 && !isPhysical) {
         state.elapsedS += dt;
-        if (!state.bleConnected && !(state.bridgeRole === 'client' && state.bridgeConnected)) {
-          state.distanceM += spdMps * dt;
-          state.calories += (2.0 + state.currentSpeedKmh * 0.85 + state.currentInclinePct * 0.48) * WEIGHT_KG * (dt / 3600);
-        }
+        state.distanceM += spdMps * dt;
+        state.calories += (2.0 + state.visualSpeedKmh * 0.85 + state.actualInclinePct * 0.48) * WEIGHT_KG * (dt / 3600);
       }
-
-      const w = WORLDS[state.worldIndex];
-      const rawGrade = ((w.elevation(state.worldZ + 12) - w.elevation(state.worldZ)) / 12) * 100;
-      state.trackGradePct = THREE.MathUtils.clamp(rawGrade, -5, 15);
-
-      if (state.autoIncline && !state.estopActive) {
-        const clamped = Math.round(THREE.MathUtils.clamp(rawGrade, 0, 15) * 2) / 2;
-        state.targetInclinePct = clamped;
-
-        // Forward Auto-Incline directly via BLE (if connected directly)
-        if (state.bleConnected && now - state.lastBleCmdMs > 1200 && Math.abs(clamped - state.lastBleTargetInc) >= 0.5) {
-          state.lastBleCmdMs = now; state.lastBleTargetInc = clamped;
-          sendBleIncline(clamped);
-        }
-        // Forward Auto-Incline via PeerJS Bridge to phone (when VR Headset Receiver is linked)
-        if (state.bridgeRole === 'client' && state.bridgeConnected && now - state.lastBridgeCmdMs > 1000 && Math.abs(clamped - state.lastBridgeTargetInc) >= 0.5) {
-          state.lastBridgeCmdMs = now; state.lastBridgeTargetInc = clamped;
-          sendCommandToPhone({ incline: clamped });
-        }
-      }
-      state.currentInclinePct = THREE.MathUtils.damp(state.currentInclinePct, state.targetInclinePct, 2.2, dt);
 
       updateDynamicTrackElevation(activeTrackMesh, w, state.worldZ);
       const baseElev = w.elevation(state.worldZ);
@@ -2849,25 +2853,27 @@
       hudAccum += dt;
       if (hudAccum >= 0.1 || vrConsole.dirty) {
         hudAccum = 0;
-        $('m-speed').textContent = state.currentSpeedKmh.toFixed(1);
-        $('m-incline').textContent = state.currentInclinePct.toFixed(1);
-        $('m-pace').textContent = formatPace(state.currentSpeedKmh);
+        $('m-level').textContent = state.level;
+        $('m-slope').textContent = state.terrainSlopePct.toFixed(1);
+        $('m-target-spd').textContent = state.targetSpeedKmh.toFixed(1);
+        $('m-speed').textContent = state.actualBeltSpeedKmh.toFixed(1);
+        $('m-incline').textContent = state.actualInclinePct.toFixed(1);
         $('m-dist').textContent = (state.distanceM / 1000).toFixed(2);
         $('m-time').textContent = formatTime(state.elapsedS);
-        $('m-cal').textContent = Math.round(state.calories);
-        $('slope-status-text').textContent = `Track Grade: ${state.trackGradePct.toFixed(1)}%`;
+
+        const safetyTxt = isPhysical
+          ? (state.beltStarted ? 'Physical Start detected — Auto-Terrain sending (1.5s throttle)' : 'Waiting for physical START button on treadmill (belt > 0)')
+          : 'Demo active (physical BLE waits for belt speed > 0)';
+        $('lbl-safety-state').textContent = safetyTxt;
+        $('host-safety-note').textContent = state.actualBeltSpeedKmh > 0.05 ? 'Auto-Terrain Active (1.5s throttle)' : 'Waiting for physical Start (speed > 0)';
 
         if (state.bridgeRole === 'host') {
-          $('host-t-spd').textContent = state.targetSpeedKmh.toFixed(1);
-          $('host-t-inc').textContent = `${state.targetInclinePct.toFixed(1)}%`;
-          $('host-t-dist').textContent = (state.distanceM / 1000).toFixed(2);
+          $('host-t-spd').textContent = state.actualBeltSpeedKmh.toFixed(1);
+          $('host-t-tspd').textContent = state.targetSpeedKmh.toFixed(1);
+          $('host-t-inc').textContent = `${state.actualInclinePct.toFixed(1)}%`;
           $('host-t-time').textContent = formatTime(state.elapsedS);
         }
 
-        if (state.autoIncline) {
-          $('slider-incline').value = state.targetInclinePct;
-          $('lbl-incline-slider').textContent = `${state.targetInclinePct.toFixed(1)} %`;
-        }
         if (vrConsole.group.visible) drawVRConsole();
       }
     }
