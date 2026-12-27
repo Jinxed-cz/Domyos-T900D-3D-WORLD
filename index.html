@@ -355,12 +355,12 @@
     }
   </style>
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com",
-    "three/addons/": "https://unpkg.com"
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
   }
-}
 </script>
 </head>
 <body>
@@ -506,8 +506,8 @@
   </div>
 
   <script type="module">
-    import * as THREE from 'https://cdn.unpkg.com.net/npm/three@0.170.0/build/three.module.js';
-    import { RoomEnvironment } from 'https://cdn.unpkg.com.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+    import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const GH_TEX_BASE = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/';
     const CORRIDOR_LEN = 320;
